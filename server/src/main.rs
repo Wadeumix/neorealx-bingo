@@ -57,6 +57,9 @@ struct Game {
     /// 司会がリールを回している最中か(番号はまだ決まっていない)
     #[serde(default)]
     spinning: bool,
+    /// スタート演出のあと(ゲーム画面)か
+    #[serde(default)]
+    started: bool,
 }
 
 struct App {
@@ -143,6 +146,10 @@ impl Game {
         list.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
         let mut v = self.public();
         v["type"] = json!("host");
+        v["started"] = json!(self.started);
+        let mut entries: Vec<_> = self.players.values().map(|p| json!({"name":p.name,"no":p.no})).collect();
+        entries.sort_by_key(|e| e["no"].as_u64());
+        v["entries"] = json!(entries);
         v["reachCount"] = json!(reach_count);
         v["list"] = json!(list);
         v
@@ -354,6 +361,8 @@ async fn host_loop(app: Shared, socket: WebSocket) {
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) else { continue };
                 let mut g = app.game.lock().await;
                 match v["cmd"].as_str() {
+                    Some("start") => { g.started = true; }
+                    Some("lobby") => { g.started = false; g.spinning = false; }
                     // 回し始め: 番号はまだ決めない
                     Some("spin") => {
                         if g.drawn.len() >= 75 || g.spinning { continue }

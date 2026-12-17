@@ -1,100 +1,254 @@
-<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NeoRealX BINGO スクリーン</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="/uniforms.js"></script>
-<style>*{font-style:normal}
-:root{--navy:#050f77;--deep:#030942;--white:#fff;--black:#000;--gray:#646464}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--deep);color:#fff;font-family:"Noto Sans JP",sans-serif;overflow:hidden;cursor:default}
-/* 16:9 の舞台を画面いっぱいに拡大 */
-#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;padding:48px;display:grid;grid-template-columns:680px 1fr;grid-template-rows:auto 1fr auto;gap:28px 40px}
-header{grid-column:1/3;display:flex;justify-content:space-between;align-items:center}
-.plate{background:#fff;border-radius:16px;padding:16px 28px;display:flex}.plate img{height:56px;display:block}
-header .t{font-weight:700;font-size:28px;letter-spacing:10px}
-#jersey{display:flex;align-items:center;justify-content:center;min-height:0}#jersey svg{width:100%;height:100%;max-height:820px}
-#board{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;min-height:0}
-.col{display:flex;flex-direction:column;gap:6px}
-.col i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:34px;border-radius:14px;background:var(--navy);color:#fff;transition:background .3s,color .3s}
-.col i.hit{background:#fff;color:var(--navy)}
-.col i.last{background:#000;color:#fff;box-shadow:0 0 0 4px #fff inset}
-footer{grid-column:1/3;display:flex;gap:40px;align-items:center;font-size:22px;color:rgba(255,255,255,.75)}
-footer b{color:#fff;font-size:30px;margin-left:8px}
-footer .keys{margin-left:auto;font-size:16px;opacity:.6}
-#conn{width:14px;height:14px;border-radius:50%;background:#d7263d;display:inline-block}#conn.on{background:#3fcf6b}
-/* QR表示 */
-#qr{position:absolute;inset:0;z-index:5;background:var(--deep);display:none;align-items:center;justify-content:center;gap:90px}
-#qr.show{display:flex}#qr .box{background:#fff;border-radius:32px;padding:36px}#qr .box img{width:560px;height:560px;display:block}
-#qr h1{font-size:72px;margin:0 0 24px;font-weight:900}#qr p{font-size:32px;margin:0 0 12px;line-height:1.6}#qr .count{font-size:40px;margin-top:40px}#qr .count b{font-size:96px}
-#qr .plate{display:inline-flex;margin-bottom:48px}
-/* ビンゴ表示 */
-#win{position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;background:rgba(3,9,66,.88)}
-#win.show{display:flex}#win div{background:#fff;color:var(--navy);border-radius:32px;padding:56px 96px;text-align:center}
-#win h2{font-size:140px;margin:0;font-weight:900;letter-spacing:8px;color:#000}#win p{font-size:64px;margin:16px 0 0;font-weight:900}
-#msg{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:#fff;color:#000;padding:14px 28px;border-radius:12px;font-size:24px;font-weight:700;display:none}
-#login{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--deep);font-size:28px}
-</style></head>
-<body>
-<div id="stage">
-  <header><div class="plate"><img src="/logo.png" alt="NeoRealX"></div><div class="t">BINGO GAME</div></header>
-  <div id="jersey"></div>
-  <div id="board"></div>
-  <footer><span><span id="conn"></span></span><span>参加<b id="np">0</b>人</span><span>抽選<b id="nd">0</b>/75</span><span>リーチ<b id="nr">0</b>人</span><span>ビンゴ<b id="nw">0</b>人</span>
-  <span class="keys">Space 回す/止める ／ Q 参加QR ／ W ビンゴ一覧 ／ Z 取り消し(2回) ／ R リセット(2回) ／ F 全画面 ／ M モニター切替</span></footer>
-<div id="qr"><div class="box"><img src="/qr.svg" alt="参加用QRコード"></div><div><div class="plate"><img src="/logo.png" alt="NeoRealX"></div><h1>ビンゴに参加</h1><p>スマホのカメラでQRコードを読み取り、<br>名前を入力するとカードが届きます。</p><div class="count">参加 <b id="np2">0</b> 人</div></div></div>
-<div id="win"><div><h2>BINGO!</h2><p id="winner"></p></div></div>
-</div>
-<div id="msg"></div>
-<div id="login">URLに ?key=司会用の鍵 を付けて開いてください</div>
-<script>
-const key=new URLSearchParams(location.search).get('key');
-const $=id=>document.getElementById(id);
-const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-let state=null,lastShown=null,winnersSeen=null,ws,pending=null;
-// 舞台の拡大
-function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);$('stage').style.transform=`translate(-50%,-50%) scale(${s})`}
-addEventListener('resize',fit);fit();
-// 盤面
-const board=$('board');
-for(let c=0;c<5;c++){const col=document.createElement('div');col.className='col';for(let n=c*15+1;n<=c*15+15;n++){const i=document.createElement('i');i.id='n'+n;i.textContent=n;col.appendChild(i)}board.appendChild(col)}
-function toast(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('msg').style.display='none',2200)}
-function render(s){
-  state=s;
-  const last=s.drawn[s.drawn.length-1];
-  for(let n=1;n<=75;n++){const i=$('n'+n);i.className=s.drawn.includes(n)?(n===last?'last':'hit'):''}
-  $('np').textContent=$('np2').textContent=s.players;$('nd').textContent=s.drawn.length;$('nr').textContent=s.reachCount;$('nw').textContent=s.winners.length;
-  if(last!==lastShown){lastShown=last;showNumber(last,s.uniform)}
-  if(s.spinning)startRoll();else if(roll)stopRoll(),showNumber(last,s.uniform);
-  if(winnersSeen!==null&&s.winners.length>winnersSeen){const w=s.winners.slice(winnersSeen);showWin(w.join('さん、')+'さん')}
-  winnersSeen=s.winners.length;
+<!doctype html><meta charset="utf-8"><title>NRX BINGO GAME スクリーン</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet"><script>// NeoRealX Bingo ユニフォーム27種(デザインシステム「ユニフォーム」と同じ定義)
+const UNIFORMS=[{"pattern": "solid", "base": "#d7263d", "accent": "#d7263d", "ink": "#ffffff", "trim": "#ffffff"}, {"pattern": "stripes", "base": "#d7263d", "accent": "#14213d", "ink": "#ffd23f", "trim": "#ffd23f"}, {"pattern": "stripes", "base": "#7cc6f2", "accent": "#ffffff", "ink": "#14213d", "trim": "#14213d"}, {"pattern": "hoops", "base": "#1f8a4c", "accent": "#ffffff", "ink": "#111111", "trim": "#ffffff"}, {"pattern": "solid", "base": "#ffd23f", "accent": "#ffd23f", "ink": "#14213d", "trim": "#14213d"}, {"pattern": "halves", "base": "#ffffff", "accent": "#111111", "ink": "#d7263d", "trim": "#d7263d"}, {"pattern": "sash", "base": "#ffffff", "accent": "#d7263d", "ink": "#111111", "trim": "#d7263d"}, {"pattern": "center", "base": "#f28c28", "accent": "#111111", "ink": "#ffffff", "trim": "#111111"}, {"pattern": "sleeves", "base": "#ffffff", "accent": "#d7263d", "ink": "#d7263d", "trim": "#d7263d"}, {"pattern": "chevron", "base": "#14213d", "accent": "#ffd23f", "ink": "#ffffff", "trim": "#ffd23f"}, {"pattern": "pin", "base": "#111111", "accent": "#c9a227", "ink": "#c9a227", "trim": "#c9a227"}, {"pattern": "solid", "base": "#7cc6f2", "accent": "#7cc6f2", "ink": "#ffffff", "trim": "#14213d"}, {"pattern": "stripes", "base": "#ffd23f", "accent": "#111111", "ink": "#ffffff", "trim": "#111111"}, {"pattern": "hoops", "base": "#d7263d", "accent": "#ffd23f", "ink": "#14213d", "trim": "#14213d"}, {"pattern": "solid", "base": "#6a3fb5", "accent": "#6a3fb5", "ink": "#ffffff", "trim": "#ffffff"}, {"pattern": "halves", "base": "#1e4fd8", "accent": "#d7263d", "ink": "#ffffff", "trim": "#ffffff"}, {"pattern": "sash", "base": "#111111", "accent": "#c9a227", "ink": "#ffffff", "trim": "#c9a227"}, {"pattern": "stripes", "base": "#1f8a4c", "accent": "#111111", "ink": "#ffffff", "trim": "#ffffff"}, {"pattern": "solid", "base": "#f06292", "accent": "#f06292", "ink": "#14213d", "trim": "#14213d"}, {"pattern": "sleeves", "base": "#d9d9d9", "accent": "#14213d", "ink": "#14213d", "trim": "#14213d"}, {"pattern": "chevron", "base": "#ffffff", "accent": "#d7263d", "ink": "#14213d", "trim": "#d7263d"}, {"pattern": "pin", "base": "#ffffff", "accent": "#14213d", "ink": "#14213d", "trim": "#14213d"}, {"pattern": "center", "base": "#ffffff", "accent": "#1f8a4c", "ink": "#1f8a4c", "trim": "#1f8a4c"}, {"pattern": "hoops", "base": "#14213d", "accent": "#ffffff", "ink": "#d7263d", "trim": "#d7263d"}, {"pattern": "solid", "base": "#f28c28", "accent": "#f28c28", "ink": "#14213d", "trim": "#14213d"}, {"pattern": "sash", "base": "#ffd23f", "accent": "#111111", "ink": "#111111", "trim": "#111111"}, {"pattern": "stripes", "base": "#7a1f3d", "accent": "#7cc6f2", "ink": "#ffffff", "trim": "#7cc6f2"}];
+const J_BODY=[[128, 20], [86, 26], [6, 82], [34, 152], [64, 130], [64, 322], [272, 322], [272, 130], [302, 152], [330, 82], [250, 26], [208, 20]], J_CUFF=[[330, 82], [302, 152], [290, 146], [317, 76]], J_SLV=[[250, 26], [330, 82], [302, 152], [272, 130], [272, 60]];
+function jersey(index,number,uid){
+  const u=UNIFORMS[(index-1+UNIFORMS.length)%UNIFORMS.length]; uid=uid||('u'+Math.random().toString(36).slice(2,8));
+  const pts=a=>a.map(p=>p.join(',')).join(' '), mir=a=>a.map(([x,y])=>[336-x,y]);
+  const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+  const r=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${u.accent}"/>`;
+  let pat='';
+  switch(u.pattern){
+    case 'stripes': for(let x=51;x<300;x+=52) pat+=r(x,0,26,340); break;
+    case 'pin': for(let x=70;x<272;x+=22) pat+=r(x,0,5,340); break;
+    case 'hoops': for(let y=60;y<330;y+=48) pat+=r(0,y,336,24); break;
+    case 'sash': pat=`<polygon points="40,40 90,40 300,330 250,330" fill="${u.accent}"/>`; break;
+    case 'halves': pat=r(168,0,168,340); break;
+    case 'center': pat=r(140,0,56,340); break;
+    case 'sleeves': pat=`<polygon points="${pts(J_SLV)}" fill="${u.accent}"/><polygon points="${pts(mir(J_SLV))}" fill="${u.accent}"/>`+r(64,130,16,200)+r(256,130,16,200); break;
+    case 'chevron': pat=`<polygon points="0,60 168,150 336,60 336,100 168,190 0,100" fill="${u.accent}"/>`; break;
+  }
+  const st=`fill="${u.ink}" stroke="${u.base}" stroke-width="10" paint-order="stroke" stroke-linejoin="round"`;
+  let s=`<svg viewBox="-12 0 360 340" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="c${uid}"><polygon id="b${uid}" points="${pts(J_BODY)}"/></clipPath><path id="a${uid}" d="M76 118 Q168 66 260 118"/></defs>`;
+  if(lum(u.base)<.2) s+=`<use href="#b${uid}" fill="none" stroke="#fff" stroke-width="18" stroke-linejoin="round"/>`;
+  s+=`<use href="#b${uid}" fill="${u.base}" stroke="${u.base}" stroke-width="10" stroke-linejoin="round"/><g clip-path="url(#c${uid})">${pat}</g>`;
+  for(const c of [J_CUFF,mir(J_CUFF)]) s+=`<polygon points="${pts(c)}" fill="${u.trim}" stroke="${u.trim}" stroke-width="6" stroke-linejoin="round"/>`;
+  s+=`<path d="M124 19 Q168 42 212 19" fill="none" stroke="${u.trim}" stroke-width="12" stroke-linecap="round"/>`;
+  s+=`<text font-family="'Noto Sans JP','Hiragino Sans',sans-serif" font-style="normal" font-weight="900" font-size="25" letter-spacing="2" text-anchor="middle" ${st}><textPath href="#a${uid}" startOffset="50%">NeoRealX</textPath></text>`;
+  if(number!=null) s+=`<text x="168" y="238" text-anchor="middle" font-family="'Noto Sans JP','Hiragino Sans',sans-serif" font-style="normal" font-weight="900" font-size="150" letter-spacing="-4" ${st}>${number}</text>`;
+  return s+'</svg>';
 }
-let roll=null;
-// 回転中の見た目(番号はまだ決まっていない)。数字は見た目だけのランダム
-function startRoll(){if(roll||reduce.matches)return;roll=setInterval(()=>{$('jersey').innerHTML=jersey(1+Math.floor(Math.random()*27),1+Math.floor(Math.random()*75),'main')},90)}
-function stopRoll(){clearInterval(roll);roll=null}
-// サーバーが決めた番号を受け取ってから止める
-function showNumber(n,u){stopRoll();$('jersey').innerHTML=n===undefined?'':jersey(u,n,'main')}
-function showWin(t){$('winner').textContent=t;$('win').classList.add('show');clearTimeout(showWin.t);showWin.t=setTimeout(()=>$('win').classList.remove('show'),6000)}
-function connect(){
-  if(!key){$('login').style.display='flex';return}
-  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/host?key='+encodeURIComponent(key));
-  ws.onopen=()=>$('conn').classList.add('on');
-  ws.onmessage=e=>render(JSON.parse(e.data));
-  ws.onclose=()=>{$('conn').classList.remove('on');setTimeout(connect,1500)};
+</script><style>html{overflow:hidden;background:#030942}body{margin:0;height:100vh;background:#030942;cursor:none}.fit{position:absolute;left:50%;top:50%;width:960px;height:540px;transform:translate(-50%,-50%) scale(var(--k,1))}*{font-style:normal}body{margin:0;font-family:"Noto Sans JP",sans-serif}
+.s{width:960px;height:540px;position:relative;overflow:hidden;background:#030942;color:#fff}
+.plate{background:#fff;border-radius:8px;padding:8px 14px;display:inline-flex}.plate img{height:28px;display:block}
+.qr{background:#fff;border-radius:16px;padding:12px}.qr svg{display:block;width:100%;height:100%}
+.cnt b{font-size:44px;font-weight:900;margin:0 4px;display:inline-block}
+.cnt b.bump{animation:bump .5s}@keyframes bump{40%{transform:scale(1.35)}}
+.go{font:700 13px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:3px;opacity:.7;animation:blink 2s ease-in-out infinite}@keyframes blink{50%{opacity:.25}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.top{position:absolute;left:32px;top:24px}
+.left{position:absolute;left:48px;top:84px;width:410px}
+h1{font:900 68px "Noto Sans JP","Hiragino Sans",sans-serif;line-height:.92;margin:0;letter-spacing:-1px}
+.left p{font-size:14px;line-height:1.75;opacity:.85;margin:16px 0 0}.cnt{margin-top:10px;font-size:16px}.go{margin-top:16px}
+.rack{position:absolute;left:470px;top:60px;width:300px;height:320px}
+.rack div{position:absolute;inset:0;transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .55s}.rack svg{width:100%;height:100%}
+.rack div.out{transform:translateX(-120px) rotate(-8deg);opacity:0}.rack div.in{transform:translateX(120px) rotate(8deg);opacity:0}
+.qrbox{position:absolute;right:36px;bottom:36px;text-align:center;font:700 12px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:2px}.qrbox .qr{width:150px;height:150px;margin-bottom:8px}
+.num{position:absolute;left:470px;top:392px;width:300px;text-align:center;font:700 13px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:4px;opacity:.6}.cnt{display:none}
+.join{position:absolute;inset:0;pointer-events:none;z-index:5}
+.jb{position:absolute;left:470px;top:60px;width:300px;height:320px}.jj,.jj svg{display:block;width:100%;height:100%}
+.jx{position:absolute;left:470px;width:300px;top:384px;text-align:center;font:900 44px "Noto Sans JP","Hiragino Sans",sans-serif;color:#fff;letter-spacing:4px;opacity:0}
+.flash{position:absolute;inset:0;background:#fff;z-index:4;pointer-events:none}
+.lines{position:absolute;left:0;right:0;top:120px;height:220px;z-index:4;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 13px,rgba(255,255,255,.5) 13px 15px)}
+.top{left:48px;top:32px}.left{left:48px;top:118px;width:300px}
+.left h1{font-size:62px}
+.rack{left:356px;top:104px;width:284px;height:284px}
+.qrbox{right:48px;bottom:auto;top:146px;width:200px}.qrbox .qr{width:200px;height:200px;box-sizing:border-box}.jx{position:absolute;top:0;left:0;width:300px;text-align:center;opacity:0;color:#fff}
+.jx .en{display:flex;align-items:center;gap:12px;justify-content:center;font:700 12px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:6px;color:#9fb0ff}
+.jx .en:before,.jx .en:after{content:"";height:1px;width:46px;background:#9fb0ff}
+.jx .ja{font:900 40px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:2px;line-height:1.15;white-space:nowrap}
+/* ゲーム画面 */
+#game{position:absolute;inset:0;background:#030942;display:none;z-index:20}
+#game .gl{position:absolute;left:24px;top:22px;background:#fff;border-radius:8px;padding:8px 14px}#game .gl img{height:26px;display:block}
+#game .gt{position:absolute;right:28px;top:30px;font:700 13px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:6px;color:#fff}
+#game .gj{position:absolute;left:24px;top:84px;width:330px;height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center}
+#game .gj b{font:900 64px "Noto Sans JP","Hiragino Sans",sans-serif;line-height:1;letter-spacing:2px}#game .gj span{font:700 14px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:6px;opacity:.7;margin-top:14px}
+#game .gb{position:absolute;left:376px;right:24px;top:84px;bottom:24px;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#game .gc{display:flex;flex-direction:column;gap:3px}
+#game .gc i{flex:1;display:flex;align-items:center;justify-content:center;font:700 15px "Noto Sans JP","Hiragino Sans",sans-serif;font-style:normal;background:#050f77;color:#fff;border-radius:7px}
+/* 遷移レイヤー */
+#fx{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
+.pn{position:absolute;inset:0}
+.word{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 96px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:4px;white-space:nowrap}
+.hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);font:700 11px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:4px;color:rgba(255,255,255,.5);z-index:40}
+
+#game .gj{overflow:hidden}
+.reelbox{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:6px}
+.reel{position:relative;overflow:hidden;height:100%;-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+.reel .it{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;color:#fff;font:900 150px "Noto Sans JP","Hiragino Sans",sans-serif;line-height:1;will-change:transform}
+.ltr{position:absolute;top:18px;left:0;right:0;text-align:center;font:900 44px "Noto Sans JP","Hiragino Sans",sans-serif;color:#9fb0ff;letter-spacing:6px;opacity:0}
+.jout{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.jout>div{width:100%;height:330px}.jout svg{width:100%;height:100%;display:block}
+.call{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:900 30px "Noto Sans JP","Hiragino Sans",sans-serif;color:#fff;letter-spacing:4px;opacity:0}
+.rays{position:absolute;left:50%;top:50%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(rgba(255,255,255,.16) 0 8deg,transparent 8deg 22deg);border-radius:50%;opacity:0}
+#game .gc i.hit{background:#fff;color:#050f77}#game .gc i.last{background:#000;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+.flash2{position:absolute;inset:0;background:#fff;pointer-events:none;z-index:25}
+</style><div class="fit"><div class="s"><div class="top"><span class="plate"><img src="/logo.png" alt="NeoRealX"></span></div><div class="left"><h1>NRX<br>BINGO<br>GAME</h1><p>スマホのカメラでQRコードを読み取り、<br>名前を入力するとカードが届きます。<br>紙のBINGOカードでも参加できます。</p><div class="cnt2" style="margin-top:10px;font-size:16px">参加<b id="pc" style="font-size:44px;font-weight:900;margin:0 4px">0</b>人</div><div class="cnt" style="display:none">参加<b>0</b>人</div><div class="go">SPACE で スタート</div></div><div class="rack" id="rack"></div><div class="qrbox"><div class="qr"><img src="/qr.svg" alt="参加用QRコード" style="display:block;width:100%;height:100%"></div>参加はこちら</div><div id="game"><div class="gl"><img src="/logo.png" alt="NeoRealX"></div><div class="gt">BINGO GAME</div><div class="gj"><b>READY</b><span>SPACE で 抽選</span></div><div class="gb" id="gb"></div></div><div id="fx"></div><div class="hint"></div></div></div><script></script><script>
+function settle(w,x,res){[x,w.querySelector('.jsub')].forEach(e=>e&&e.animate([{opacity:getComputedStyle(e).opacity},{opacity:0}],{duration:300,fill:'forwards'}));setTimeout(()=>{const r=document.getElementById('rack');r.innerHTML='<div>'+w.querySelector('.jj').innerHTML+'</div>';w.remove();w._done();res()},320)}
+function xin(x){x.animate([{opacity:0,transform:'translateY(14px)',letterSpacing:'40px'},{opacity:1,transform:'none'}],{duration:380,fill:'forwards',easing:'cubic-bezier(.2,.8,.2,1)'});x.querySelector('.ja').animate([{letterSpacing:'24px'},{letterSpacing:'2px'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'})}
+function place(w,r){const x=w.querySelector('.jx');x.style.left=r.offsetLeft+'px';x.style.width=r.offsetWidth+'px';x.style.top=(r.offsetTop+r.offsetHeight+6)+'px'}
+function nameSize(t){let w=0;for(const ch of t)w+=/[\x00-\x7f]/.test(ch)?0.62:1;return Math.max(12,Math.min(36,196/Math.max(w,1)))}
+function jerseyNamed(i,num,name,uid){let s=jersey(i,num,uid);const fs=nameSize(name);
+ const esc=name.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ return s.replace(/font-size="25" letter-spacing="2"/,`font-size="${fs.toFixed(1)}" letter-spacing="1"`).replace('>NeoRealX</textPath>','>'+esc+'</textPath>')}
+const DEMO=['Tone Kanata','とね かなた','兎音奏多','Player 07','山田たろう2号','ﾔﾏﾀﾞ','Alexander Hamilton Jr','佐藤','すずき はなこ','NRX-001'];
+let joinN=0;const q=[];let busy=false;
+function nextJoin(){if(busy||!q.length)return;busy=true;const name=q.shift();joinN++;show(name,joinN,((joinN-1)%27)+1).then(()=>{busy=false;nextJoin()})}
+const cnt=document.querySelector('.cnt b');
+setInterval(()=>{if(window.AUTO===false)return;q.push(DEMO[Math.floor(Math.random()*DEMO.length)]);nextJoin()},9000);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function bannerHTML(name,n,u){return `<div class="jb"><div class="jj">${jerseyNamed(u,n,name,'j'+n)}</div></div><div class="jx"><div class="en">NEW ENTRY</div><div class="ja"><span class="nm"></span>参戦！</div></div>`}
+function mount(name,n,u){const w=document.createElement('div');w.className='join';w.innerHTML=bannerHTML(name,n,u);document.querySelector('.s').appendChild(w);const r=document.getElementById('rack');const jb=w.querySelector('.jb');jb.style.left=r.offsetLeft+'px';jb.style.top=r.offsetTop+'px';jb.style.width=r.offsetWidth+'px';jb.style.height=r.offsetHeight+'px';place(w,r);r.style.visibility='hidden';w.querySelectorAll('.nm').forEach(e=>e.textContent=name);w.querySelectorAll('.ja,.jsub').forEach(e=>{const L=[...name].reduce((a,c)=>a+(/[\x00-\x7f]/.test(c)?.6:1),0)+3;const b0=parseFloat(getComputedStyle(e).fontSize);e.style.fontSize=Math.min(b0,(e.classList.contains('jsub')?440:(e.classList.contains('rb')?320:400))/L)+'px'});w._done=()=>{r.style.visibility=''};return w}
+
+function show(name,n,u){return new Promise(res=>{const w=mount(name,n,u),b=w.querySelector('.jb'),x=w.querySelector('.jx');
+ if(RM){x.style.opacity=1;setTimeout(()=>{settle(w,x,res)},7000);return}
+ b.animate([{transform:'translateY(220px) scale(.7)'},{transform:'translateY(-18px) scale(1.08)',offset:.55},{transform:'translateY(6px) scale(.98)',offset:.75},{transform:'none'}],{duration:520,easing:'cubic-bezier(.2,1.4,.4,1)'});
+ setTimeout(()=>{document.querySelector('.s').animate([{transform:'translate(0,0)'},{transform:'translate(-6px,4px)'},{transform:'translate(5px,-3px)'},{transform:'translate(-3px,2px)'},{transform:'none'}],{duration:260});
+  const f=document.createElement('div');f.className='flash';document.querySelector('.s').appendChild(f);f.animate([{opacity:.35},{opacity:0}],{duration:280}).onfinish=()=>f.remove();
+  xin(x)},300);
+ setTimeout(()=>{settle(w,x,res)},7000)})}
+const _m=mount;mount=function(a,b,c){document.getElementById("pc").textContent=b;return _m(a,b,c)};</script><script>
+const gb=document.getElementById('gb');for(let c=0;c<5;c++){const col=document.createElement('div');col.className='gc';for(let n=c*15+1;n<=c*15+15;n++){const i=document.createElement('i');i.textContent=n;col.appendChild(i)}gb.appendChild(col)}
+const FX=document.getElementById('fx'),G=document.getElementById('game'),EASE='cubic-bezier(.87,.05,.02,.97)';
+const RMQ=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let started=false;
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+function revealGame(){G.style.display='block';
+  if(RMQ)return;
+  const cells=[...gb.querySelectorAll('i')];
+  cells.forEach((el,k)=>{const c=Math.floor(k/15),r=k%15;el.animate([{transform:'scale(0)',opacity:0},{transform:'scale(1.15)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:420,delay:120+c*70+r*22,fill:'backwards',easing:'cubic-bezier(.2,.9,.3,1.3)'})});
+  G.querySelector('.gj b').animate([{transform:'translateY(30px)',opacity:0},{transform:'none',opacity:1}],{duration:600,delay:300,fill:'backwards',easing:'cubic-bezier(.2,.8,.2,1)'});
+  G.querySelector('.gj span').animate([{opacity:0},{opacity:.7}],{duration:400,delay:800,fill:'backwards'});
+  G.querySelectorAll('.gl,.gt').forEach(e=>e.animate([{opacity:0,transform:'translateY(-12px)'},{opacity:1,transform:'none'}],{duration:500,delay:200,fill:'backwards'}));
 }
+function reset(){G.style.display='none';FX.innerHTML='';started=false;busy=false;document.querySelectorAll('.top,.left,.qrbox,#rack').forEach(e=>{e.getAnimations().forEach(a=>a.cancel())})}
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();window.startGame()}if(e.key==='r')reset()});
+document.addEventListener('click',()=>window.startGame());
+window.resetGame=reset;
+
+window.startGame=async()=>{if(started)return;started=true;window.AUTO=false;if(window.q)q.length=0;busy=true;document.querySelectorAll('.join').forEach(e=>e.remove());const _r=document.getElementById('rack');if(_r)_r.style.visibility='';
+ if(RMQ){revealGame();return}
+ const S='220px';const mk=(c,d)=>{const p=document.createElement('div');p.className='pn';p.style.background=c;FX.appendChild(p);
+  p.animate([{clipPath:`polygon(-${S} 0,-${S} 0,0 50%,-${S} 100%,-${S} 100%,0 50%)`},{clipPath:`polygon(-${S} 0,100% 0,calc(100% + ${S}) 50%,100% 100%,-${S} 100%,0 50%)`}],{duration:800,delay:d,fill:'both',easing:EASE});return p};
+ const a=mk('#ffffff',0),b=mk('#050f77',110);
+ // 斜線ストライプ(ロゴのX)
+ const st=document.createElement('div');st.className='pn';st.style.background='repeating-linear-gradient(45deg,rgba(255,255,255,.12) 0 10px,transparent 10px 26px)';FX.appendChild(st);
+ st.animate([{opacity:0},{opacity:1}],{duration:300,delay:600,fill:'both'});
+ const w=document.createElement('div');w.className='word';w.style.color='#fff';w.innerHTML="LET'S BINGO!";FX.appendChild(w);
+ w.animate([{transform:'translateX(-200px)',opacity:0},{transform:'translateX(12px)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:520,delay:650,fill:'both',easing:'cubic-bezier(.2,.9,.2,1)'});
+ await wait(1600);revealGame();
+ const S2='220px';
+ [st,w].forEach(e=>e.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'}));
+ [b,a].forEach((p,k)=>p.animate([{clipPath:`polygon(-${S2} 0,100% 0,calc(100% + ${S2}) 50%,100% 100%,-${S2} 100%,0 50%)`},{clipPath:`polygon(calc(100% + ${S2}) 0,calc(100% + ${S2}) 0,calc(100% + ${S2}*2) 50%,calc(100% + ${S2}) 100%,calc(100% + ${S2}) 100%,calc(100% + ${S2}*2) 50%)`}],{duration:800,delay:k*110,fill:'forwards',easing:EASE}));
+ await wait(1100);FX.innerHTML='';
+};</script><script>
+// ---- 抽選 ----
+const GJ=document.querySelector('#game .gj');const drawn=[];let dstate='ready',curU=null;
+
+function pickNumber(){const left=[];for(let n=1;n<=75;n++)if(!drawn.includes(n))left.push(n);return left[Math.floor(Math.random()*left.length)]}
+function easeStop(t){ // 減衰(ease-out cubic)の最後に小さく行き過ぎて戻る
+  const e=1-Math.pow(1-t,3);return e+Math.sin(Math.min(1,t)*Math.PI)*0.0+ (t>0.82? Math.sin((t-0.82)/0.18*Math.PI)*0.06:0)}
+class Reel{
+  constructor(host,h,gen,speed){this.host=host;this.h=h;this.gen=gen;this.v=speed;this.off=0;this.items=new Map();this.run=false;this.stopping=null;this.H=host.clientHeight}
+  cell(i){if(!this.items.has(i)){const d=document.createElement('div');d.className='it';d.style.height=this.h+'px';d.innerHTML=this.forced&&this.forced.i===i?this.forced.html:this.gen(i);this.host.appendChild(d);this.items.set(i,d)}return this.items.get(i)}
+  draw(){const top=Math.floor(this.off/this.h)-Math.ceil(this.H/this.h/2)-1,bot=top+Math.ceil(this.H/this.h)+3;
+    for(const [i,d] of this.items){if(i<top||i>bot){d.remove();this.items.delete(i)}}
+    for(let i=top;i<=bot;i++){const d=this.cell(i);d.style.transform=`translateY(${this.H/2-this.h/2+(this.off-i*this.h)}px)`}}
+  spin(){this.run=true;this.stopping=null;this.forced=null;let last=performance.now();const tick=now=>{if(!this.run)return;const dt=(now-last)/1000;last=now;
+      if(this.stopping){const s=this.stopping,t=Math.min(1,(now-s.t0)/s.D);this.off=s.o+(s.f-s.o)*easeStop(t);this.draw();if(t>=1){this.run=false;this.off=s.f;this.draw();s.res();return}}
+      else{this.off+=this.v*dt;this.draw()}requestAnimationFrame(tick)};requestAnimationFrame(tick)}
+  stop(html,ahead){return new Promise(res=>{const o=this.off;const fi=Math.ceil(o/this.h)+ahead;const f=fi*this.h;
+      // 中央に止まる位置へ、指定の内容を置く(既に作られていれば差し替え)
+      this.forced={i:fi,html};if(this.items.has(fi)){this.items.get(fi).innerHTML=html}
+      const D=Math.max(.6,3*(f-o)/this.v)*1000;this.stopping={o,f,t0:performance.now(),D,res}})}
+}
+function markBoard(n){gb.querySelectorAll('i.last').forEach(e=>e.classList.replace('last','hit'));const cell=[...gb.querySelectorAll('i')][n-1];cell.classList.add('last');
+  if(!RMQ)cell.animate([{transform:'scale(1.6)',zIndex:2},{transform:'none'}],{duration:500,easing:'cubic-bezier(.2,1.4,.4,1)'})}
+function impact(){if(RMQ)return;const s=document.querySelector('.s');s.animate([{transform:'translate(0,0)'},{transform:'translate(-7px,5px)'},{transform:'translate(6px,-4px)'},{transform:'translate(-3px,2px)'},{transform:'none'}],{duration:300});
+  const f=document.createElement('div');f.className='flash2';s.appendChild(f);f.animate([{opacity:.6},{opacity:0}],{duration:320}).onfinish=()=>f.remove()}
+function showJersey(n,{from='scale'}={}){let u;do{u=1+Math.floor(Math.random()*27)}while(u===curU);curU=u;
+  const o=document.createElement('div');o.className='jout';o.innerHTML=`<div>${jersey(u,n,'dj'+n)}</div>`;GJ.appendChild(o);
+  if(!RMQ){const j=o.firstChild;
+    const KF={scale:[{transform:'scale(2.2) rotate(-8deg)',opacity:0,filter:'blur(6px)'},{transform:'scale(.92) rotate(2deg)',opacity:1,filter:'blur(0)',offset:.6},{transform:'none',opacity:1}],
+      drop:[{transform:'translateY(-480px)'},{transform:'translateY(18px)',offset:.65},{transform:'none'}],
+      pop:[{transform:'scale(0)'},{transform:'scale(1.12)',offset:.6},{transform:'none'}]}[from];
+    j.animate(KF,{duration:420,easing:'cubic-bezier(.3,0,.2,1)'})}
+  return o}
+function clearLeft(){[...GJ.children].forEach(e=>{if(e.matches('b,span'))e.style.display='none';else e.remove()})}
+window.toggleDraw=async()=>{if(G.style.display!=='block')return;
+  if(dstate==='ready'||dstate==='shown'){if(drawn.length>=75)return;dstate='spinning';clearLeft();startSpin()}
+  else if(dstate==='spinning'){dstate='stopping';const n=pickNumber();await stopSpin(n);drawn.push(n);markBoard(n);dstate='shown'}};
+addEventListener('keydown',e=>{if(e.code==='Space'&&started&&G.style.display==='block'){e.stopImmediatePropagation();e.preventDefault();toggleDraw()}},true);
+document.addEventListener('click',e=>{if(started&&G.style.display==='block'){e.stopImmediatePropagation();toggleDraw()}},true);
+
+let reels=[];
+function startSpin(){const box=document.createElement('div');box.className='reelbox';GJ.appendChild(box);
+  
+  reels=[[0,7],[0,9]].map(([a,b],k)=>{const r=document.createElement('div');r.className='reel';r.style.width='130px';box.appendChild(r);
+    const R=new Reel(r,170,()=>`<span style="font-size:170px">${a+Math.floor(Math.random()*(b-a+1))}</span>`,k?3000:2500);R.spin();return R});}
+async function stopSpin(n){const t=Math.floor(n/10),o=n%10;
+  const p1=reels[0].stop(`<span style="font-size:170px">${t}</span>`,6);await new Promise(r=>setTimeout(r,450));
+  const p2=reels[1].stop(`<span style="font-size:170px">${o}</span>`,9);await Promise.all([p1,p2]);
+  impact();
+  await new Promise(r=>setTimeout(r,600));
+  const box=GJ.querySelector('.reelbox');if(!RMQ)box.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(1.4)'}],{duration:220,fill:'forwards'});
+  showJersey(n,{from:'scale'});setTimeout(impact,230);setTimeout(()=>box.remove(),240)}</script><script>
+/* ===== 本番用: サーバーとつなぐ ===== */
+window.AUTO=false;
+function fitStage(){document.documentElement.style.setProperty('--k',Math.min(innerWidth/960,innerHeight/540))}addEventListener('resize',fitStage);fitStage();
+const KEY=new URLSearchParams(location.search).get('key');
+let S=null,seenNo=0,first=true,ws=null,pendingKey=null;
+// 参戦: サーバーの参加番号どおりに出す(柄も参加順)
+nextJoin=function(){if(busy||!q.length)return;const it=q.shift();if(typeof it!=='object'){nextJoin();return}busy=true;joinN=it.no;
+  show(it.name,it.no,((it.no-1)%27)+1).then(()=>{busy=false;nextJoin()})};
+// 抽選のユニフォームはサーバーが決めた柄
+let FORCEU=null;
+showJersey=function(n,{from='scale'}={}){const u=FORCEU||1;curU=u;
+  const o=document.createElement('div');o.className='jout';o.innerHTML=`<div>${jersey(u,n,'dj'+n)}</div>`;GJ.appendChild(o);
+  if(!RMQ){o.firstChild.animate([{transform:'scale(2.2) rotate(-8deg)',opacity:0,filter:'blur(6px)'},{transform:'scale(.92) rotate(2deg)',opacity:1,filter:'blur(0)',offset:.6},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.3,0,.2,1)'})}
+  return o};
+function boardFrom(list){drawn.length=0;list.forEach(n=>drawn.push(n));const cells=[...gb.querySelectorAll('i')];cells.forEach((c,k)=>{c.classList.remove('hit','last');const n=k+1;if(list.includes(n))c.classList.add(n===list[list.length-1]?'last':'hit')})}
+function send(cmd){if(ws&&ws.readyState===1)ws.send(JSON.stringify({cmd}))}
+// スタート: サーバーに伝え、T2演出
+const _start=window.startGame;
+window.startGame=async()=>{if(started)return;send('start');await _start()};
+// 抽選: SPACE 1回目で回す(サーバーは番号を決めない) / 2回目で止める(サーバーがその瞬間に決める)
+window.toggleDraw=()=>{if(G.style.display!=='block'||!S)return;
+  if(dstate==='ready'||dstate==='shown'){if(S.drawn.length>=75)return;send('spin')}
+  else if(dstate==='spinning'){dstate='stopping';send('stop')}};
+async function onState(s){
+  const prev=S;S=s;
+  document.getElementById('pc').textContent=s.players;
+  // 参戦
+  if(first){seenNo=s.entries.length?s.entries[s.entries.length-1].no:0;
+    if(seenNo){const e=s.entries[s.entries.length-1];document.getElementById('rack').innerHTML='<div>'+jerseyNamed(((e.no-1)%27)+1,e.no,e.name,'rk0')+'</div>'}}
+  else for(const e of s.entries){if(e.no>seenNo){seenNo=e.no;q.push({name:e.name,no:e.no});nextJoin()}}
+  // ゲーム開始状態
+  if(s.started&&!started){if(first){started=true;busy=true;q.length=0;G.style.display='block'}else{await _start()}}
+  if(!s.started&&started&&!first){location.reload();return}
+  if(first){boardFrom(s.drawn);if(s.drawn.length){const n=s.drawn[s.drawn.length-1];FORCEU=s.uniform;clearLeft();showJersey(n);dstate='shown'}}
+  // 回転開始
+  if(s.spinning&&(dstate==='ready'||dstate==='shown')){dstate='spinning';clearLeft();startSpin()}
+  // 停止: サーバーが決めた番号でリールを止める
+  if(!s.spinning&&(dstate==='spinning'||dstate==='stopping')&&prev&&s.drawn.length>prev.drawn.length){
+    dstate='stopping';const n=s.drawn[s.drawn.length-1];FORCEU=s.uniform;await stopSpin(n);boardFrom(s.drawn);markBoard(n);dstate='shown'}
+  // 取り消し・リセット
+  if(!first&&prev&&s.drawn.length<prev.drawn.length){boardFrom(s.drawn);clearLeft();if(s.drawn.length){FORCEU=s.uniform;showJersey(s.drawn[s.drawn.length-1])}dstate=s.drawn.length?'shown':'ready';
+    if(!s.drawn.length){const gj=GJ.querySelector('b'),sp=GJ.querySelector('span');if(gj)gj.style.display='';if(sp)sp.style.display=''}}
+  first=false;
+}
+function connect(){if(!KEY){document.body.insertAdjacentHTML('beforeend','<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;background:#030942;font:700 22px sans-serif;z-index:99">URLに ?key=司会用の鍵 を付けて開いてください</div>');return}
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/host?key='+encodeURIComponent(KEY));
+  ws.onmessage=e=>onState(JSON.parse(e.data));ws.onclose=()=>setTimeout(connect,1500)}
 connect();
-function send(cmd){if(ws&&ws.readyState===1)ws.send(JSON.stringify({cmd}));else toast('サーバーに接続していません')}
-function twice(k,label,cmd){if(pending===k){pending=null;send(cmd);toast(label+'しました')}else{pending=k;toast('もう一度押すと'+label+'します');setTimeout(()=>{if(pending===k)pending=null},2500)}}
+// キー操作(元のクリック操作は使わない)
+document.addEventListener('click',e=>e.stopImmediatePropagation(),true);
 addEventListener('keydown',e=>{
-  if(e.repeat)return;
-  const k=e.key.toLowerCase();
-  if(k===' '||k==='enter'){e.preventDefault();if($('qr').classList.contains('show'))$('qr').classList.remove('show');if(!state)return;if(state.spinning)send('stop');else if(state.drawn.length>=75)toast('75個すべて出ました');else send('spin')}
-  else if(k==='q')$('qr').classList.toggle('show');
-  else if(k==='w'){if(state)showWin(state.winners.length?state.winners.map((w,i)=>`${i+1}. ${w}`).join('　'):'まだいません')}
-  else if(k==='escape'){$('win').classList.remove('show');$('qr').classList.remove('show')}
-  else if(k==='z')twice('z','直前の抽選を取り消','undo');
-  else if(k==='r')twice('r','抽選をリセット','reset');
+  if(e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(!started)window.startGame();else window.toggleDraw();return}
+  const k=e.key.toLowerCase();if(e.repeat)return;
+  const twice=(id,cmd)=>{if(pendingKey===id){pendingKey=null;send(cmd)}else{pendingKey=id;setTimeout(()=>{if(pendingKey===id)pendingKey=null},2500)}};
+  if(k==='z'){e.stopImmediatePropagation();twice('z','undo')}
+  else if(k==='r'){e.stopImmediatePropagation();twice('r','reset')}
+  else if(k==='b'){e.stopImmediatePropagation();twice('b','lobby')}
   else if(k==='f'){if(window.ipc)window.ipc.postMessage('toggle_fullscreen');else document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
   else if(k==='m'&&window.ipc)window.ipc.postMessage('next_monitor');
-});
+},true);
 </script>
-</body></html>
