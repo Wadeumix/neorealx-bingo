@@ -42,6 +42,9 @@ struct Player {
     card: [[u8; 5]; 5],
     marked: BTreeSet<u8>,
     bingo_at: Option<usize>,
+    /// 参加番号(1から)
+    #[serde(default)]
+    no: usize,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -114,7 +117,7 @@ impl Game {
     }
     fn player_view(&self, p: &Player) -> serde_json::Value {
         let (bingo, reach) = lines(&p.card, &self.drawn_set());
-        json!({"type":"me","id":p.id,"name":p.name,"card":p.card,"marked":p.marked,
+        json!({"type":"me","id":p.id,"name":p.name,"no":p.no,"card":p.card,"marked":p.marked,
                "bingo":bingo,"reach":reach,"declared":p.bingo_at.is_some(),
                "rank": self.winners.iter().position(|w| *w == p.id).map(|i| i + 1)})
     }
@@ -233,7 +236,8 @@ async fn join(State(app): State<Shared>, Json(req): Json<JoinReq>) -> Response {
     if g.players.len() >= MAX_PLAYERS {
         return (StatusCode::BAD_REQUEST, Json(json!({"error":"参加者の上限に達しました。"}))).into_response();
     }
-    let p = Player { id: token(10), secret: token(24), name, card: new_card(), marked: BTreeSet::new(), bingo_at: None };
+    let no = g.players.len() + 1;
+    let p = Player { id: token(10), secret: token(24), name, card: new_card(), marked: BTreeSet::new(), bingo_at: None, no };
     let out = json!({"id":p.id,"secret":p.secret});
     g.players.insert(p.id.clone(), p);
     app.save(&g).await;
@@ -289,7 +293,7 @@ async fn player_loop(app: Shared, id: String, socket: WebSocket) {
                 if let Some(n) = v["mark"].as_u64() {
                     let n = n as u8;
                     if p.card.iter().flatten().any(|&x| x == n) && drawn.contains(&n) {
-                        if !p.marked.remove(&n) { p.marked.insert(n); }
+                        p.marked.insert(n);
                         changed = true;
                     }
                 }

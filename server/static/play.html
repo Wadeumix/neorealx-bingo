@@ -2,140 +2,198 @@
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
-<title>NeoRealX BINGO</title>
+<title>NRX BINGO GAME</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="/uniforms.js"></script>
-<style>*{font-style:normal}
-:root{--navy:#050f77;--ink:#2d2d2d;--gray:#646464;--light:#eeeeee}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#fff;color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;min-height:100dvh}
-.wrap{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
-header{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:2px solid #000}
-header img{height:22px;display:block}header span{font:700 11px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:4px}
-h1{font:900 26px "Noto Sans JP","Hiragino Sans",sans-serif;margin:28px 0 8px;color:#000}
-p{margin:0 0 16px;line-height:1.7;font-size:15px}
-input{width:100%;font:500 20px "Noto Sans JP","Hiragino Sans",sans-serif;padding:14px 16px;border:1px solid var(--ink);border-radius:16px;outline:none}
-input:focus{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy)}
-button{font:900 18px "Noto Sans JP","Hiragino Sans",sans-serif;border:none;border-radius:16px;padding:16px;width:100%;cursor:pointer}
-.primary{background:var(--navy);color:#fff;margin-top:14px}.primary:disabled{opacity:.4}
-.err{color:#b00020;font-size:14px;margin-top:10px;min-height:1em}
-/* プレイ画面 */
-.me{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 10px}
-.me b{font:900 20px "Noto Sans JP","Hiragino Sans",sans-serif;color:#000}.me small{font-size:13px;color:var(--gray)}
-.now{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;background:var(--light);border-radius:24px;padding:10px 16px;margin-bottom:14px}
-.now .j svg{width:100%;display:block}
-.now .lbl{font:700 11px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:4px;color:var(--gray)}
-.now .num{font:900 64px "Noto Sans JP","Hiragino Sans",sans-serif;line-height:1;color:#000}.now .num small{font-size:28px;color:var(--navy);margin-right:6px}
-.now .hist{font-size:13px;color:var(--gray);margin-top:6px;word-break:break-all}
-.card{border:1px solid var(--ink);border-radius:24px;padding:12px;background:#fff}
+<style>
+/* 採用デザイン: 参加の流れ F1 / カード画面 P1 */
+*{box-sizing:border-box;font-style:normal;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:#fff;color:#2d2d2d;font-family:"Noto Sans JP","Hiragino Sans",sans-serif;min-height:100dvh}
+.ph{width:100%;max-width:440px;margin:0 auto;padding:0 clamp(10px,4vw,16px) calc(24px + env(safe-area-inset-bottom));position:relative}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;border-bottom:2px solid #000}
+header img{height:20px;display:block}header span{font:700 10px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:4px}
+[hidden]{display:none!important}
+/* F1 */
+.wel{margin-top:28px;padding:0 clamp(4px,1vw,6px)}
+.wel h1{font:900 clamp(30px,10vw,40px) "Noto Sans JP","Hiragino Sans",sans-serif;line-height:1;margin:0;color:#000}
+.wel h1 span{display:block;font-size:13px;letter-spacing:6px;color:#646464;margin-bottom:10px;font-weight:700}
+.wel p{font-size:14px;line-height:1.75;margin:14px 0 22px}
+input.nm{width:100%;font:700 22px "Noto Sans JP","Hiragino Sans",sans-serif;padding:16px 18px;border:2px solid #2d2d2d;border-radius:18px;outline:none;background:#fff}
+input.nm:focus{border-color:#050f77;box-shadow:0 0 0 3px rgba(5,15,119,.15)}
+.cnt{text-align:right;font-size:12px;color:#646464;margin-top:6px}
+.err{color:#b00020;font-size:13px;min-height:1.2em;margin-top:8px}
+.btn{width:100%;font:900 18px "Noto Sans JP","Hiragino Sans",sans-serif;border:none;border-radius:18px;padding:17px;background:#050f77;color:#fff;cursor:pointer}.btn:disabled{opacity:.35}
+.small{font-size:12px;color:#646464;margin-top:14px;line-height:1.6}
+.sheet{position:fixed;inset:0;background:#fff;transform:translateY(100%);z-index:30}
+/* P1 */
+.me{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 8px}
+.me b{font:900 19px "Noto Sans JP","Hiragino Sans",sans-serif;color:#000}.me small{font-size:12px;color:#646464}
+.bn{background:#eee;border-radius:20px;padding:10px clamp(8px,3vw,12px);display:flex;align-items:center;gap:clamp(6px,2.4vw,10px)}
+.bn .lt{font:700 9px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:3px;color:#646464;writing-mode:vertical-rl}
+.bn .now{width:clamp(56px,18vw,74px);aspect-ratio:1;border-radius:50%;background:#050f77;color:#fff;display:flex;align-items:center;justify-content:center;font:900 clamp(26px,8.5vw,36px) "Noto Sans JP","Hiragino Sans",sans-serif;flex:none}
+.bn .old{flex:1;min-width:0;display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(3px,1.2vw,5px)}
+.bn .old i{aspect-ratio:1;min-width:0;border-radius:50%;background:#fff;border:1px solid #2d2d2d;display:flex;align-items:center;justify-content:center;font:700 clamp(11px,3.4vw,14px) "Noto Sans JP","Hiragino Sans",sans-serif}
+.bn .old i.e{border-style:dashed;border-color:#bbb;background:transparent}
+.card{border:1px solid #2d2d2d;border-radius:24px;padding:12px;margin-top:12px}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.grid .h{font:900 24px "Noto Sans JP","Hiragino Sans",sans-serif;text-align:center;color:#000;padding-bottom:2px}
-.cell{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 20px "Noto Sans JP","Hiragino Sans",sans-serif;background:#f2f2f2;color:var(--gray);border:none;padding:0;width:100%;transition:transform .1s}
-.cell.can{background:#fff;color:var(--navy);box-shadow:0 0 0 2px var(--navy) inset;animation:pulse 1.2s ease-in-out infinite}
-.cell.on{background:var(--navy);color:#fff;box-shadow:none;animation:none}
-.cell.free{background:#000;color:#fff;font-size:11px;letter-spacing:1px}
-.cell:active{transform:scale(.94)}
-@keyframes pulse{50%{box-shadow:0 0 0 4px var(--navy) inset}}
-@media (prefers-reduced-motion: reduce){.cell.can{animation:none}.cell{transition:none}}
-.status{text-align:center;font:900 18px "Noto Sans JP","Hiragino Sans",sans-serif;margin:14px 0 4px;min-height:1.4em;color:var(--navy)}
-.bingo{background:#000;color:#fff;margin-top:6px}.bingo:disabled{background:var(--light);color:#9a9a9a}
-.auto{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;color:var(--gray);margin-top:12px}
-.off{position:fixed;top:0;left:0;right:0;background:#b00020;color:#fff;text-align:center;font-size:13px;padding:6px;display:none}
+.cell{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 clamp(14px,4.8vw,19px) "Noto Sans JP","Hiragino Sans",sans-serif;background:#f2f2f2;color:#646464;border:none;padding:0;min-width:0;transition:background .25s,color .25s;cursor:default}
+.cell.on{background:#050f77;color:#fff}
+.cell.free{background:#000;color:#fff;font-size:10px;letter-spacing:1px}
+.cell.can{background:#fff;color:#000;box-shadow:inset 0 0 0 3px #f28c28;cursor:pointer}
+.cell.reach{animation:beat 1.1s ease-in-out infinite;position:relative;z-index:1}
+.cell.reach:not(.on):not(.can){box-shadow:inset 0 0 0 2px #050f77;color:#050f77;background:#fff}
+@keyframes beat{0%{transform:scale(1) rotate(0)}8%{transform:scale(1.13) rotate(-3deg)}14%{transform:scale(1.02) rotate(2deg)}22%{transform:scale(1.11) rotate(-2deg)}30%{transform:scale(1) rotate(1deg)}36%{transform:rotate(-1deg)}42%,100%{transform:scale(1) rotate(0)}}
+.cell.line{background:#d7263d;color:#fff}
+.ready{text-align:center;font:900 15px "Noto Sans JP","Hiragino Sans",sans-serif;color:#d7263d;margin-top:10px;min-height:1.4em}
+.bingo{width:100%;margin-top:6px;font:900 18px "Noto Sans JP","Hiragino Sans",sans-serif;border:none;border-radius:16px;padding:15px;background:#eee;color:#9a9a9a}
+.bingo.ok{background:#000;color:#fff;cursor:pointer}.bingo.done{background:#050f77;color:#fff}
+.won{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:40}
+.won div{background:#000;color:#fff;border-radius:24px;padding:22px 30px;text-align:center}.won b{display:block;font:900 44px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:2px}.won span{font:700 13px "Noto Sans JP","Hiragino Sans",sans-serif}
+.burst{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:50}.burst i{position:absolute;width:10px;height:16px;border-radius:3px}
+.off{position:fixed;top:0;left:0;right:0;background:#b00020;color:#fff;text-align:center;font-size:13px;padding:6px;display:none;z-index:60}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style></head>
 <body>
 <div class="off" id="off">通信が切れました。再接続しています…</div>
-<div class="wrap">
+<div class="ph">
   <header><img src="/logo.png" alt="NeoRealX"><span>BINGO GAME</span></header>
-  <section id="join" hidden>
-    <h1>ビンゴに参加</h1>
-    <p>名前を入力すると、あなたのビンゴカードが届きます。名前はビンゴしたときにスクリーンに表示されます。</p>
-    <input id="name" maxlength="20" placeholder="名前（20文字まで）" autocomplete="nickname">
-    <button class="primary" id="go">カードを受け取る</button>
+  <section id="join" class="wel" hidden>
+    <h1><span>WELCOME</span>NRX<br>BINGO GAME</h1>
+    <p>名前を入れると、あなたのビンゴカードが届きます。<br>名前はスクリーンにも表示されます。</p>
+    <input class="nm" id="nm" maxlength="20" placeholder="名前(20文字まで)" autocomplete="nickname">
+    <div class="cnt"><span id="c">0</span> / 20</div>
     <div class="err" id="err"></div>
+    <button class="btn" id="go" disabled>カードを受け取る</button>
+    <p class="small">紙のBINGOカードで参加する方は、この画面は不要です。</p>
   </section>
   <section id="play" hidden>
-    <div class="me"><b id="myname"></b><small id="info"></small></div>
-    <div class="now"><div class="j" id="jersey"></div><div><div class="lbl">NOW</div><div class="num" id="num">—</div><div class="hist" id="hist"></div></div></div>
+    <div class="me"><b id="myname"></b><small id="myno"></small></div>
+    <div class="bn"><span class="lt">LAST 7</span><div class="now" id="now">—</div><div class="old" id="old"></div></div>
     <div class="card"><div class="grid" id="grid"></div></div>
-    <div class="status" id="status"></div>
-    <button class="bingo" id="bingo" disabled>ビンゴ！</button>
-    <label class="auto"><input type="checkbox" id="auto" style="width:auto"> 出た番号を自動で開ける</label>
+    <div class="ready" id="rd"></div>
+    <button class="bingo" id="bg" disabled>ビンゴ！</button>
   </section>
 </div>
+<div class="sheet" id="sh"></div>
 <script>
-const $=id=>document.getElementById(id);
+const $=s=>document.getElementById(s);
+const RMQ=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const params=new URLSearchParams(location.search);
 const code=params.get('code')||localStorage.getItem('nrx_code')||'';
 if(params.get('code'))localStorage.setItem('nrx_code',code);
 let me=JSON.parse(localStorage.getItem('nrx_me')||'null');
-let pub=null,mine=null,ws,retry=0;
-$('auto').checked=localStorage.getItem('nrx_auto')==='1';
-$('auto').onchange=()=>{localStorage.setItem('nrx_auto',$('auto').checked?'1':'0');autoMark()};
+let pub=null,mine=null,ws,retry=0,celebrated=false;
 
-function showJoin(){$('join').hidden=false;$('play').hidden=true;$('name').focus()}
+/* ---- F1: 参加 ---- */
+function showJoin(){$('join').hidden=false;$('play').hidden=true}
+const valid=v=>v.trim().length>0;
+$('nm').addEventListener('input',e=>{$('c').textContent=[...e.target.value].length;$('go').disabled=!valid(e.target.value)});
+$('nm').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&valid(e.target.value))$('go').click()});
 $('go').onclick=async()=>{
-  const name=$('name').value.trim();if(!name){$('err').textContent='名前を入力してください。';return}
-  $('go').disabled=true;$('err').textContent='';
-  try{const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name})});
+  const name=$('nm').value.trim();if(!valid(name))return;
+  $('go').disabled=true;$('go').textContent='カードを発行中…';$('err').textContent='';
+  try{
+    const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name})});
     const j=await r.json();if(!r.ok)throw new Error(j.error||'参加できませんでした。');
-    me=j;localStorage.setItem('nrx_me',JSON.stringify(me));connect();
-  }catch(e){$('err').textContent=e.message}finally{$('go').disabled=false}
+    me=j;localStorage.setItem('nrx_me',JSON.stringify(me));
+    const go=()=>{connect()};
+    if(RMQ)go();else $('sh').animate([{transform:'translateY(100%)'},{transform:'none'}],{duration:520,easing:'cubic-bezier(.2,.9,.2,1)'}).onfinish=()=>{go();$('sh').animate([{opacity:1},{opacity:0}],{duration:250,fill:'forwards'})};
+  }catch(e){$('err').textContent=e.message;$('go').disabled=false;$('go').textContent='カードを受け取る'}
 };
-$('name').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 
+/* ---- 通信 ---- */
 function connect(){
   $('join').hidden=true;$('play').hidden=false;
   ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+`/ws?id=${me.id}&secret=${me.secret}`);
   ws.onopen=()=>{retry=0;$('off').style.display='none'};
   ws.onmessage=e=>{const [p,m]=JSON.parse(e.data);pub=p;mine=m;render()};
-  ws.onclose=ev=>{
-    // 登録が見つからない(サーバーがリセットされた等)ときは参加し直す
+  ws.onclose=()=>{
     $('off').style.display='block';retry++;
     fetch(`/api/me?id=${me.id}&secret=${me.secret}`).then(r=>{
-      if(r.status===401){localStorage.removeItem('nrx_me');me=null;$('off').style.display='none';showJoin()}
+      if(r.status===401){localStorage.removeItem('nrx_me');me=null;mine=null;$('off').style.display='none';showJoin()}
       else setTimeout(connect,Math.min(5000,800*retry));
     }).catch(()=>setTimeout(connect,Math.min(5000,800*retry)));
   };
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&(!ws||ws.readyState>1))connect()});
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 
-const LET='BINGO';
-let lastNum=null;
+/* ---- P1: バナー(最新 + 直前6個、スライド) ---- */
+let shown=[];
+function renderBanner(){
+  const drawn=pub.drawn,now=$('now'),old=$('old');
+  if(!old.children.length)for(let i=0;i<6;i++){const e=document.createElement('i');e.className='e';old.appendChild(e)}
+  if(pub.spinning){now.textContent='…';return}
+  const last=drawn[drawn.length-1];
+  // 抽選の取り消し・リセットや再接続のときは、アニメーションせずに作り直す
+  const isNext=drawn.length===shown.length+1&&shown.every((n,i)=>drawn[i]===n);
+  if(!isNext){
+    old.innerHTML='';const o=drawn.slice(-7,-1).reverse();
+    o.forEach(n=>{const e=document.createElement('i');e.textContent=n;old.appendChild(e)});
+    for(let i=o.length;i<6;i++){const e=document.createElement('i');e.className='e';old.appendChild(e)}
+    now.textContent=last??'—';shown=drawn.slice();return;
+  }
+  const prev=shown[shown.length-1];
+  if(prev!==undefined){
+    const kids=[...old.children],before=new Map(kids.map(e=>[e,e.getBoundingClientRect().left]));
+    const chip=document.createElement('i');chip.textContent=prev;old.prepend(chip);old.lastElementChild.remove();
+    if(!RMQ){
+      for(const e of old.children){if(e===chip)continue;const dx=before.get(e)-e.getBoundingClientRect().left;if(dx)e.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'})}
+      const nr=now.getBoundingClientRect(),cr=chip.getBoundingClientRect();
+      chip.animate([{transform:`translateX(${nr.left+nr.width/2-(cr.left+cr.width/2)}px) scale(${nr.width/cr.width})`,background:'#050f77',color:'#fff'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+  }
+  now.textContent=last;
+  if(!RMQ)now.animate([{transform:'scale(.3)'},{transform:'scale(1.15)',offset:.6},{transform:'none'}],{duration:450,delay:120,easing:'cubic-bezier(.2,1.4,.4,1)',fill:'backwards'});
+  if(navigator.vibrate&&mine.card.flat().includes(last))navigator.vibrate(80);
+  shown=drawn.slice();
+}
+
+/* ---- P1: カード ---- */
+const LINES=[];for(let i=0;i<5;i++){LINES.push([0,1,2,3,4].map(k=>[i,k]));LINES.push([0,1,2,3,4].map(k=>[k,i]))}
+LINES.push([0,1,2,3,4].map(k=>[k,k]));LINES.push([0,1,2,3,4].map(k=>[k,4-k]));
+function evalWith(isOn){let b=0;const reach=new Set(),line=new Set();
+  for(const l of LINES){const hit=l.filter(([c,r])=>isOn(c,r));if(hit.length===5){b++;l.forEach(([c,r])=>line.add(c+','+r))}else if(hit.length===4)l.forEach(([c,r])=>{if(!isOn(c,r))reach.add(c+','+r)})}
+  return {b,reach,line}}
+function renderCard(){
+  const card=mine.card,drawn=new Set(pub.drawn),marked=new Set(mine.marked);
+  const e=evalWith((c,r)=>card[c][r]===0||marked.has(card[c][r])); // 見た目は開けたマスで判定
+  const g=$('grid');g.innerHTML='';
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+    const n=card[c][r],d=document.createElement('button');d.className='cell';const k=c+','+r;
+    if(n===0){d.classList.add('free');d.textContent='FREE'}
+    else{d.textContent=n;
+      if(marked.has(n))d.classList.add('on');
+      else if(drawn.has(n)){d.classList.add('can');d.onclick=()=>{d.className='cell on';send({mark:n})}}}
+    if(e.line.has(k)&&n!==0)d.classList.add('line');
+    if(e.reach.has(k))d.classList.add('reach');
+    g.appendChild(d)}
+  // ボタンはサーバーが出た番号で判定した結果(開けていなくても有効)
+  const bg=$('bg');
+  if(mine.declared){bg.className='bingo done';bg.disabled=true;bg.textContent=mine.rank?`ビンゴ！ ${mine.rank}番目`:'ビンゴ！';$('rd').textContent='スクリーンにあなたの名前が出ます'}
+  else{bg.className='bingo'+(mine.bingo?' ok':'');bg.disabled=!mine.bingo;bg.textContent='ビンゴ！';$('rd').textContent=mine.bingo?'ビンゴがそろいました！ボタンを押してください':''}
+}
+$('bg').onclick=()=>{if(!mine||mine.declared||!mine.bingo)return;celebrated=false;send({bingo:true})};
+function celebrate(rank){
+  if(navigator.vibrate)navigator.vibrate([60,40,120]);
+  const w=document.createElement('div');w.className='won';w.innerHTML=`<div><b>BINGO!</b><span>${rank}番目のビンゴです</span></div>`;document.body.appendChild(w);
+  if(!RMQ){w.firstChild.animate([{transform:'scale(2.4)',opacity:0},{transform:'scale(.94)',opacity:1,offset:.6},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.3,0,.2,1)'});
+    const bu=document.createElement('div');bu.className='burst';document.body.appendChild(bu);const cols=['#050f77','#d7263d','#ffd23f','#7cc6f2','#1f8a4c','#000'];
+    for(let k=0;k<36;k++){const i=document.createElement('i');i.style.background=cols[k%cols.length];bu.appendChild(i);const a=Math.random()*Math.PI*2,d=120+Math.random()*160;
+      i.animate([{transform:'translate(-50%,-50%) rotate(0)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+120}px) rotate(${Math.random()*720}deg)`,opacity:0}],{duration:1100+Math.random()*500,easing:'cubic-bezier(.1,.7,.3,1)',fill:'forwards'})}
+    setTimeout(()=>bu.remove(),1700)}
+  setTimeout(()=>w.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'}).onfinish=()=>w.remove(),1800);
+}
+let wasDeclared=null;
 function render(){
   $('myname').textContent=mine.name+' さん';
-  $('info').textContent=`参加 ${pub.players}人 ・ ${pub.drawn.length}/75`;
-  const drawn=new Set(pub.drawn),last=pub.drawn[pub.drawn.length-1];
-  if(last!==lastNum){lastNum=last;
-    $('num').textContent=last?String(last):'—';
-    $('jersey').innerHTML=jersey(pub.uniform||1,last??'',  'p');
-    if(last&&navigator.vibrate&&mine.card.flat().includes(last))navigator.vibrate(80);
-  }
-  if(pub.spinning)$('num').textContent='…';
-  $('hist').textContent=pub.drawn.length>1?'前回: '+pub.drawn.slice(-6,-1).reverse().join(' ・ '):'';
-  const g=$('grid');g.innerHTML='';
-  const marked=new Set(mine.marked);
-  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
-    const n=mine.card[c][r],b=document.createElement('button');b.className='cell';
-    if(n===0){b.classList.add('free');b.textContent='FREE'}
-    else{b.textContent=n;if(marked.has(n))b.classList.add('on');else if(drawn.has(n))b.classList.add('can');
-      b.onclick=()=>{if(drawn.has(n))ws.send(JSON.stringify({mark:n}))}}
-    g.appendChild(b)}
-  // 開けたマスで判定(自分で開けるのがゲームの楽しみなので、判定は開けた穴で行う)
-  const open=(c,r)=>mine.card[c][r]===0||marked.has(mine.card[c][r]);
-  const L=[];for(let i=0;i<5;i++){L.push([0,1,2,3,4].map(k=>[i,k]));L.push([0,1,2,3,4].map(k=>[k,i]))}
-  L.push([0,1,2,3,4].map(k=>[k,k]));L.push([0,1,2,3,4].map(k=>[k,4-k]));
-  let bingo=0,reach=0;for(const l of L){const n=l.filter(([c,r])=>open(c,r)).length;if(n===5)bingo++;else if(n===4)reach++}
-  $('status').textContent=mine.declared?`ビンゴ！ ${mine.rank}番目です`:bingo?'ビンゴが揃いました！ボタンを押してください':reach?`リーチ ${reach}本`:'';
-  $('bingo').disabled=mine.declared||!bingo;
-  autoMark();
+  $('myno').textContent='No.'+String(mine.no||0).padStart(2,'0');
+  renderBanner();renderCard();
+  if(wasDeclared===false&&mine.declared&&!celebrated){celebrated=true;celebrate(mine.rank)}
+  wasDeclared=!!mine.declared;
 }
-function autoMark(){
-  if(!$('auto').checked||!mine||!pub)return;
-  const marked=new Set(mine.marked);
-  for(const n of pub.drawn)if(mine.card.flat().includes(n)&&!marked.has(n)){ws.send(JSON.stringify({mark:n}));return}
-}
-$('bingo').onclick=()=>{ws.send(JSON.stringify({bingo:true}))};
 
-if(me)connect();else if(!code){$('join').hidden=false;$('go').disabled=true;$('err').textContent='会場のQRコードから開いてください。'}else showJoin();
+if(me)connect();
+else if(!code){showJoin();$('go').disabled=true;$('nm').disabled=true;$('err').textContent='会場のQRコードから開いてください。'}
+else showJoin();
 </script>
 </body></html>
