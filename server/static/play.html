@@ -122,7 +122,6 @@ let shown=[];
 function renderBanner(){
   const drawn=pub.drawn,now=$('now'),old=$('old');
   if(!old.children.length)for(let i=0;i<6;i++){const e=document.createElement('i');e.className='e';old.appendChild(e)}
-  if(pub.spinning){now.textContent='…';return}
   const last=drawn[drawn.length-1];
   // 抽選の取り消し・リセットや再接続のときは、アニメーションせずに作り直す
   const isNext=drawn.length===shown.length+1&&shown.every((n,i)=>drawn[i]===n);
