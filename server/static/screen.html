@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeoRealX BINGO スクリーン</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<script src="/uniforms.js"></script>
+<style>*{font-style:normal}
+:root{--navy:#050f77;--deep:#030942;--white:#fff;--black:#000;--gray:#646464}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--deep);color:#fff;font-family:"Noto Sans JP",sans-serif;overflow:hidden;cursor:default}
+/* 16:9 の舞台を画面いっぱいに拡大 */
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;padding:48px;display:grid;grid-template-columns:680px 1fr;grid-template-rows:auto 1fr auto;gap:28px 40px}
+header{grid-column:1/3;display:flex;justify-content:space-between;align-items:center}
+.plate{background:#fff;border-radius:16px;padding:16px 28px;display:flex}.plate img{height:56px;display:block}
+header .t{font-weight:700;font-size:28px;letter-spacing:10px}
+#jersey{display:flex;align-items:center;justify-content:center;min-height:0}#jersey svg{width:100%;height:100%;max-height:820px}
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;min-height:0}
+.col{display:flex;flex-direction:column;gap:6px}
+.col i{flex:1;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;font-size:34px;border-radius:14px;background:var(--navy);color:#fff;transition:background .3s,color .3s}
+.col i.hit{background:#fff;color:var(--navy)}
+.col i.last{background:#000;color:#fff;box-shadow:0 0 0 4px #fff inset}
+footer{grid-column:1/3;display:flex;gap:40px;align-items:center;font-size:22px;color:rgba(255,255,255,.75)}
+footer b{color:#fff;font-size:30px;margin-left:8px}
+footer .keys{margin-left:auto;font-size:16px;opacity:.6}
+#conn{width:14px;height:14px;border-radius:50%;background:#d7263d;display:inline-block}#conn.on{background:#3fcf6b}
+/* QR表示 */
+#qr{position:absolute;inset:0;z-index:5;background:var(--deep);display:none;align-items:center;justify-content:center;gap:90px}
+#qr.show{display:flex}#qr .box{background:#fff;border-radius:32px;padding:36px}#qr .box img{width:560px;height:560px;display:block}
+#qr h1{font-size:72px;margin:0 0 24px;font-weight:900}#qr p{font-size:32px;margin:0 0 12px;line-height:1.6}#qr .count{font-size:40px;margin-top:40px}#qr .count b{font-size:96px}
+#qr .plate{display:inline-flex;margin-bottom:48px}
+/* ビンゴ表示 */
+#win{position:absolute;inset:0;z-index:6;display:none;align-items:center;justify-content:center;background:rgba(3,9,66,.88)}
+#win.show{display:flex}#win div{background:#fff;color:var(--navy);border-radius:32px;padding:56px 96px;text-align:center}
+#win h2{font-size:140px;margin:0;font-weight:900;letter-spacing:8px;color:#000}#win p{font-size:64px;margin:16px 0 0;font-weight:900}
+#msg{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);background:#fff;color:#000;padding:14px 28px;border-radius:12px;font-size:24px;font-weight:700;display:none}
+#login{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--deep);font-size:28px}
+</style></head>
+<body>
+<div id="stage">
+  <header><div class="plate"><img src="/logo.png" alt="NeoRealX"></div><div class="t">BINGO GAME</div></header>
+  <div id="jersey"></div>
+  <div id="board"></div>
+  <footer><span><span id="conn"></span></span><span>参加<b id="np">0</b>人</span><span>抽選<b id="nd">0</b>/75</span><span>リーチ<b id="nr">0</b>人</span><span>ビンゴ<b id="nw">0</b>人</span>
+  <span class="keys">Space 回す/止める ／ Q 参加QR ／ W ビンゴ一覧 ／ Z 取り消し(2回) ／ R リセット(2回) ／ F 全画面 ／ M モニター切替</span></footer>
+<div id="qr"><div class="box"><img src="/qr.svg" alt="参加用QRコード"></div><div><div class="plate"><img src="/logo.png" alt="NeoRealX"></div><h1>ビンゴに参加</h1><p>スマホのカメラでQRコードを読み取り、<br>名前を入力するとカードが届きます。</p><div class="count">参加 <b id="np2">0</b> 人</div></div></div>
+<div id="win"><div><h2>BINGO!</h2><p id="winner"></p></div></div>
+</div>
+<div id="msg"></div>
+<div id="login">URLに ?key=司会用の鍵 を付けて開いてください</div>
+<script>
+const key=new URLSearchParams(location.search).get('key');
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let state=null,lastShown=null,winnersSeen=null,ws,pending=null;
+// 舞台の拡大
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);$('stage').style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener('resize',fit);fit();
+// 盤面
+const board=$('board');
+for(let c=0;c<5;c++){const col=document.createElement('div');col.className='col';for(let n=c*15+1;n<=c*15+15;n++){const i=document.createElement('i');i.id='n'+n;i.textContent=n;col.appendChild(i)}board.appendChild(col)}
+function toast(t){$('msg').textContent=t;$('msg').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('msg').style.display='none',2200)}
+function render(s){
+  state=s;
+  const last=s.drawn[s.drawn.length-1];
+  for(let n=1;n<=75;n++){const i=$('n'+n);i.className=s.drawn.includes(n)?(n===last?'last':'hit'):''}
+  $('np').textContent=$('np2').textContent=s.players;$('nd').textContent=s.drawn.length;$('nr').textContent=s.reachCount;$('nw').textContent=s.winners.length;
+  if(last!==lastShown){lastShown=last;showNumber(last,s.uniform)}
+  if(s.spinning)startRoll();else if(roll)stopRoll(),showNumber(last,s.uniform);
+  if(winnersSeen!==null&&s.winners.length>winnersSeen){const w=s.winners.slice(winnersSeen);showWin(w.join('さん、')+'さん')}
+  winnersSeen=s.winners.length;
+}
+let roll=null;
+// 回転中の見た目(番号はまだ決まっていない)。数字は見た目だけのランダム
+function startRoll(){if(roll||reduce.matches)return;roll=setInterval(()=>{$('jersey').innerHTML=jersey(1+Math.floor(Math.random()*27),1+Math.floor(Math.random()*75),'main')},90)}
+function stopRoll(){clearInterval(roll);roll=null}
+// サーバーが決めた番号を受け取ってから止める
+function showNumber(n,u){stopRoll();$('jersey').innerHTML=n===undefined?'':jersey(u,n,'main')}
+function showWin(t){$('winner').textContent=t;$('win').classList.add('show');clearTimeout(showWin.t);showWin.t=setTimeout(()=>$('win').classList.remove('show'),6000)}
+function connect(){
+  if(!key){$('login').style.display='flex';return}
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/host?key='+encodeURIComponent(key));
+  ws.onopen=()=>$('conn').classList.add('on');
+  ws.onmessage=e=>render(JSON.parse(e.data));
+  ws.onclose=()=>{$('conn').classList.remove('on');setTimeout(connect,1500)};
+}
+connect();
+function send(cmd){if(ws&&ws.readyState===1)ws.send(JSON.stringify({cmd}));else toast('サーバーに接続していません')}
+function twice(k,label,cmd){if(pending===k){pending=null;send(cmd);toast(label+'しました')}else{pending=k;toast('もう一度押すと'+label+'します');setTimeout(()=>{if(pending===k)pending=null},2500)}}
+addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  const k=e.key.toLowerCase();
+  if(k===' '||k==='enter'){e.preventDefault();if($('qr').classList.contains('show'))$('qr').classList.remove('show');if(!state)return;if(state.spinning)send('stop');else if(state.drawn.length>=75)toast('75個すべて出ました');else send('spin')}
+  else if(k==='q')$('qr').classList.toggle('show');
+  else if(k==='w'){if(state)showWin(state.winners.length?state.winners.map((w,i)=>`${i+1}. ${w}`).join('　'):'まだいません')}
+  else if(k==='escape'){$('win').classList.remove('show');$('qr').classList.remove('show')}
+  else if(k==='z')twice('z','直前の抽選を取り消','undo');
+  else if(k==='r')twice('r','抽選をリセット','reset');
+  else if(k==='f'){if(window.ipc)window.ipc.postMessage('toggle_fullscreen');else document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
+  else if(k==='m'&&window.ipc)window.ipc.postMessage('next_monitor');
+});
+</script>
+</body></html>

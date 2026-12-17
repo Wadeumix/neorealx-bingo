@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>NeoRealX BINGO</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+<script src="/uniforms.js"></script>
+<style>*{font-style:normal}
+:root{--navy:#050f77;--ink:#2d2d2d;--gray:#646464;--light:#eeeeee}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#fff;color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;min-height:100dvh}
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:2px solid #000}
+header img{height:22px;display:block}header span{font:700 11px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:4px}
+h1{font:900 26px "Noto Sans JP","Hiragino Sans",sans-serif;margin:28px 0 8px;color:#000}
+p{margin:0 0 16px;line-height:1.7;font-size:15px}
+input{width:100%;font:500 20px "Noto Sans JP","Hiragino Sans",sans-serif;padding:14px 16px;border:1px solid var(--ink);border-radius:16px;outline:none}
+input:focus{border-color:var(--navy);box-shadow:0 0 0 2px var(--navy)}
+button{font:900 18px "Noto Sans JP","Hiragino Sans",sans-serif;border:none;border-radius:16px;padding:16px;width:100%;cursor:pointer}
+.primary{background:var(--navy);color:#fff;margin-top:14px}.primary:disabled{opacity:.4}
+.err{color:#b00020;font-size:14px;margin-top:10px;min-height:1em}
+/* プレイ画面 */
+.me{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 10px}
+.me b{font:900 20px "Noto Sans JP","Hiragino Sans",sans-serif;color:#000}.me small{font-size:13px;color:var(--gray)}
+.now{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;background:var(--light);border-radius:24px;padding:10px 16px;margin-bottom:14px}
+.now .j svg{width:100%;display:block}
+.now .lbl{font:700 11px "Noto Sans JP","Hiragino Sans",sans-serif;letter-spacing:4px;color:var(--gray)}
+.now .num{font:900 64px "Noto Sans JP","Hiragino Sans",sans-serif;line-height:1;color:#000}.now .num small{font-size:28px;color:var(--navy);margin-right:6px}
+.now .hist{font-size:13px;color:var(--gray);margin-top:6px;word-break:break-all}
+.card{border:1px solid var(--ink);border-radius:24px;padding:12px;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.grid .h{font:900 24px "Noto Sans JP","Hiragino Sans",sans-serif;text-align:center;color:#000;padding-bottom:2px}
+.cell{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 20px "Noto Sans JP","Hiragino Sans",sans-serif;background:#f2f2f2;color:var(--gray);border:none;padding:0;width:100%;transition:transform .1s}
+.cell.can{background:#fff;color:var(--navy);box-shadow:0 0 0 2px var(--navy) inset;animation:pulse 1.2s ease-in-out infinite}
+.cell.on{background:var(--navy);color:#fff;box-shadow:none;animation:none}
+.cell.free{background:#000;color:#fff;font-size:11px;letter-spacing:1px}
+.cell:active{transform:scale(.94)}
+@keyframes pulse{50%{box-shadow:0 0 0 4px var(--navy) inset}}
+@media (prefers-reduced-motion: reduce){.cell.can{animation:none}.cell{transition:none}}
+.status{text-align:center;font:900 18px "Noto Sans JP","Hiragino Sans",sans-serif;margin:14px 0 4px;min-height:1.4em;color:var(--navy)}
+.bingo{background:#000;color:#fff;margin-top:6px}.bingo:disabled{background:var(--light);color:#9a9a9a}
+.auto{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;color:var(--gray);margin-top:12px}
+.off{position:fixed;top:0;left:0;right:0;background:#b00020;color:#fff;text-align:center;font-size:13px;padding:6px;display:none}
+</style></head>
+<body>
+<div class="off" id="off">通信が切れました。再接続しています…</div>
+<div class="wrap">
+  <header><img src="/logo.png" alt="NeoRealX"><span>BINGO GAME</span></header>
+  <section id="join" hidden>
+    <h1>ビンゴに参加</h1>
+    <p>名前を入力すると、あなたのビンゴカードが届きます。名前はビンゴしたときにスクリーンに表示されます。</p>
+    <input id="name" maxlength="20" placeholder="名前（20文字まで）" autocomplete="nickname">
+    <button class="primary" id="go">カードを受け取る</button>
+    <div class="err" id="err"></div>
+  </section>
+  <section id="play" hidden>
+    <div class="me"><b id="myname"></b><small id="info"></small></div>
+    <div class="now"><div class="j" id="jersey"></div><div><div class="lbl">NOW</div><div class="num" id="num">—</div><div class="hist" id="hist"></div></div></div>
+    <div class="card"><div class="grid" id="grid"></div></div>
+    <div class="status" id="status"></div>
+    <button class="bingo" id="bingo" disabled>ビンゴ！</button>
+    <label class="auto"><input type="checkbox" id="auto" style="width:auto"> 出た番号を自動で開ける</label>
+  </section>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const code=params.get('code')||localStorage.getItem('nrx_code')||'';
+if(params.get('code'))localStorage.setItem('nrx_code',code);
+let me=JSON.parse(localStorage.getItem('nrx_me')||'null');
+let pub=null,mine=null,ws,retry=0;
+$('auto').checked=localStorage.getItem('nrx_auto')==='1';
+$('auto').onchange=()=>{localStorage.setItem('nrx_auto',$('auto').checked?'1':'0');autoMark()};
+
+function showJoin(){$('join').hidden=false;$('play').hidden=true;$('name').focus()}
+$('go').onclick=async()=>{
+  const name=$('name').value.trim();if(!name){$('err').textContent='名前を入力してください。';return}
+  $('go').disabled=true;$('err').textContent='';
+  try{const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,name})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||'参加できませんでした。');
+    me=j;localStorage.setItem('nrx_me',JSON.stringify(me));connect();
+  }catch(e){$('err').textContent=e.message}finally{$('go').disabled=false}
+};
+$('name').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+
+function connect(){
+  $('join').hidden=true;$('play').hidden=false;
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+`/ws?id=${me.id}&secret=${me.secret}`);
+  ws.onopen=()=>{retry=0;$('off').style.display='none'};
+  ws.onmessage=e=>{const [p,m]=JSON.parse(e.data);pub=p;mine=m;render()};
+  ws.onclose=ev=>{
+    // 登録が見つからない(サーバーがリセットされた等)ときは参加し直す
+    $('off').style.display='block';retry++;
+    fetch(`/api/me?id=${me.id}&secret=${me.secret}`).then(r=>{
+      if(r.status===401){localStorage.removeItem('nrx_me');me=null;$('off').style.display='none';showJoin()}
+      else setTimeout(connect,Math.min(5000,800*retry));
+    }).catch(()=>setTimeout(connect,Math.min(5000,800*retry)));
+  };
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me&&(!ws||ws.readyState>1))connect()});
+
+const LET='BINGO';
+let lastNum=null;
+function render(){
+  $('myname').textContent=mine.name+' さん';
+  $('info').textContent=`参加 ${pub.players}人 ・ ${pub.drawn.length}/75`;
+  const drawn=new Set(pub.drawn),last=pub.drawn[pub.drawn.length-1];
+  if(last!==lastNum){lastNum=last;
+    $('num').textContent=last?String(last):'—';
+    $('jersey').innerHTML=jersey(pub.uniform||1,last??'',  'p');
+    if(last&&navigator.vibrate&&mine.card.flat().includes(last))navigator.vibrate(80);
+  }
+  if(pub.spinning)$('num').textContent='…';
+  $('hist').textContent=pub.drawn.length>1?'前回: '+pub.drawn.slice(-6,-1).reverse().join(' ・ '):'';
+  const g=$('grid');g.innerHTML='';
+  const marked=new Set(mine.marked);
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+    const n=mine.card[c][r],b=document.createElement('button');b.className='cell';
+    if(n===0){b.classList.add('free');b.textContent='FREE'}
+    else{b.textContent=n;if(marked.has(n))b.classList.add('on');else if(drawn.has(n))b.classList.add('can');
+      b.onclick=()=>{if(drawn.has(n))ws.send(JSON.stringify({mark:n}))}}
+    g.appendChild(b)}
+  // 開けたマスで判定(自分で開けるのがゲームの楽しみなので、判定は開けた穴で行う)
+  const open=(c,r)=>mine.card[c][r]===0||marked.has(mine.card[c][r]);
+  const L=[];for(let i=0;i<5;i++){L.push([0,1,2,3,4].map(k=>[i,k]));L.push([0,1,2,3,4].map(k=>[k,i]))}
+  L.push([0,1,2,3,4].map(k=>[k,k]));L.push([0,1,2,3,4].map(k=>[k,4-k]));
+  let bingo=0,reach=0;for(const l of L){const n=l.filter(([c,r])=>open(c,r)).length;if(n===5)bingo++;else if(n===4)reach++}
+  $('status').textContent=mine.declared?`ビンゴ！ ${mine.rank}番目です`:bingo?'ビンゴが揃いました！ボタンを押してください':reach?`リーチ ${reach}本`:'';
+  $('bingo').disabled=mine.declared||!bingo;
+  autoMark();
+}
+function autoMark(){
+  if(!$('auto').checked||!mine||!pub)return;
+  const marked=new Set(mine.marked);
+  for(const n of pub.drawn)if(mine.card.flat().includes(n)&&!marked.has(n)){ws.send(JSON.stringify({mark:n}));return}
+}
+$('bingo').onclick=()=>{ws.send(JSON.stringify({bingo:true}))};
+
+if(me)connect();else if(!code){$('join').hidden=false;$('go').disabled=true;$('err').textContent='会場のQRコードから開いてください。'}else showJoin();
+</script>
+</body></html>

@@ -1,0 +1,5 @@
+{
+  "server_url": "https://bingo-server-production-c9c2d13a.up.railway.app",
+  "host_key": "ここに司会用の鍵",
+  "monitor": 1
+}
