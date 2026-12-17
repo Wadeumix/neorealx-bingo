@@ -60,6 +60,9 @@ struct Game {
     /// スタート演出のあと(ゲーム画面)か
     #[serde(default)]
     started: bool,
+    /// スマホに見せてよい抽選数(スクリーンからの合図で増える)
+    #[serde(default)]
+    revealed: usize,
 }
 
 struct App {
@@ -118,14 +121,21 @@ impl Game {
     fn drawn_set(&self) -> BTreeSet<u8> {
         self.drawn.iter().copied().collect()
     }
+    /// スマホに見せてよい番号
+    fn shown(&self) -> &[u8] {
+        &self.drawn[..self.revealed.min(self.drawn.len())]
+    }
+    fn shown_set(&self) -> BTreeSet<u8> {
+        self.shown().iter().copied().collect()
+    }
     fn player_view(&self, p: &Player) -> serde_json::Value {
-        let (bingo, reach) = lines(&p.card, &self.drawn_set());
+        let (bingo, reach) = lines(&p.card, &self.shown_set());
         json!({"type":"me","id":p.id,"name":p.name,"no":p.no,"card":p.card,"marked":p.marked,
                "bingo":bingo,"reach":reach,"declared":p.bingo_at.is_some(),
                "rank": self.winners.iter().position(|w| *w == p.id).map(|i| i + 1)})
     }
     fn public(&self) -> serde_json::Value {
-        json!({"type":"state","drawn":self.drawn,"uniform":self.uniforms.last(),"spinning":self.spinning,
+        json!({"type":"state","drawn":self.shown(),"uniform":self.uniforms.get(self.shown().len().wrapping_sub(1)),
                "players":self.players.len(),
                "winners": self.winners.iter().filter_map(|w| self.players.get(w)).map(|p| &p.name).collect::<Vec<_>>()})
     }
@@ -146,6 +156,9 @@ impl Game {
         list.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
         let mut v = self.public();
         v["type"] = json!("host");
+        v["drawn"] = json!(self.drawn);
+        v["uniform"] = json!(self.uniforms.last());
+        v["spinning"] = json!(self.spinning);
         v["started"] = json!(self.started);
         let mut entries: Vec<_> = self.players.values().map(|p| json!({"name":p.name,"no":p.no})).collect();
         entries.sort_by_key(|e| e["no"].as_u64());
@@ -183,6 +196,8 @@ async fn main() {
             .unwrap_or_default(),
         None => Game::default(),
     };
+    let mut game = game;
+    if game.revealed > game.drawn.len() || (game.revealed == 0 && !game.drawn.is_empty() && !game.spinning) { game.revealed = game.drawn.len(); }
     let host_key = env("HOST_KEY", "");
     let join_code = env("JOIN_CODE", "");
     if host_key.len() < 8 || join_code.is_empty() {
@@ -293,7 +308,7 @@ async fn player_loop(app: Shared, id: String, socket: WebSocket) {
                 };
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) else { continue };
                 let mut g = app.game.lock().await;
-                let drawn = g.drawn_set();
+                let drawn = g.shown_set();
                 let winners_len = g.winners.len();
                 let Some(p) = g.players.get_mut(&id) else { break };
                 let mut changed = false;
@@ -362,10 +377,13 @@ async fn host_loop(app: Shared, socket: WebSocket) {
                 let mut g = app.game.lock().await;
                 match v["cmd"].as_str() {
                     Some("start") => { g.started = true; }
+                    // スクリーンからの合図(ストップの3秒後): ここで初めてスマホに番号を見せる
+                    Some("reveal") => { g.revealed = g.drawn.len(); }
                     Some("lobby") => { g.started = false; g.spinning = false; }
                     // 回し始め: 番号はまだ決めない
                     Some("spin") => {
                         if g.drawn.len() >= 75 || g.spinning { continue }
+                        g.revealed = g.drawn.len();
                         g.spinning = true;
                     }
                     // ストップ: この瞬間にサーバーが番号を決める
@@ -384,12 +402,13 @@ async fn host_loop(app: Shared, socket: WebSocket) {
                         g.spinning = false;
                         if let Some(n) = g.drawn.pop() {
                             g.uniforms.pop();
+                            g.revealed = g.revealed.min(g.drawn.len());
                             for p in g.players.values_mut() { p.marked.remove(&n); }
                         }
                     }
                     Some("reset") => {
                         // 参加者とカードは残し、抽選と穴あけだけを初期化する
-                        g.drawn.clear(); g.uniforms.clear(); g.winners.clear(); g.spinning = false;
+                        g.drawn.clear(); g.uniforms.clear(); g.winners.clear(); g.spinning = false; g.revealed = 0;
                         for p in g.players.values_mut() { p.marked.clear(); p.bingo_at = None; }
                     }
                     Some("reset_all") => { *g = Game::default(); }

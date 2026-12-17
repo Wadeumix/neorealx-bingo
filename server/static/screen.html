@@ -213,7 +213,7 @@ window.startGame=async()=>{if(started)return;send('start');await _start()};
 // 抽選: SPACE 1回目で回す(サーバーは番号を決めない) / 2回目で止める(サーバーがその瞬間に決める)
 window.toggleDraw=()=>{if(G.style.display!=='block'||!S)return;
   if(dstate==='ready'||dstate==='shown'){if(S.drawn.length>=75)return;send('spin')}
-  else if(dstate==='spinning'){dstate='stopping';send('stop')}};
+  else if(dstate==='spinning'){dstate='stopping';send('stop');setTimeout(()=>send('reveal'),3000)}};
 async function onState(s){
   const prev=S;S=s;
   document.getElementById('pc').textContent=s.players;
@@ -245,6 +245,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(!started)window.startGame();else window.toggleDraw();return}
   const k=e.key.toLowerCase();if(e.repeat)return;
   const twice=(id,cmd)=>{if(pendingKey===id){pendingKey=null;send(cmd)}else{pendingKey=id;setTimeout(()=>{if(pendingKey===id)pendingKey=null},2500)}};
+  if(k==='r'&&e.shiftKey){e.stopImmediatePropagation();if(pendingKey==='R'){pendingKey=null;send('reset_all');setTimeout(()=>location.reload(),400)}else{pendingKey='R';setTimeout(()=>{if(pendingKey==='R')pendingKey=null},2500)}return}
   if(k==='z'){e.stopImmediatePropagation();twice('z','undo')}
   else if(k==='r'){e.stopImmediatePropagation();twice('r','reset')}
   else if(k==='b'){e.stopImmediatePropagation();twice('b','lobby')}
