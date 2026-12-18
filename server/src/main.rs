@@ -11,7 +11,7 @@
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        Query, State,
+        Path, Query, State,
     },
     http::{header, StatusCode},
     response::{Html, IntoResponse, Response},
@@ -225,6 +225,8 @@ async fn main() {
         .route("/api/me", get(me_check))
         .route("/ws", get(ws_player))
         .route("/ws/host", get(ws_host))
+        .route("/audio/:name", get(audio_get).put(audio_put))
+        .layer(axum::extract::DefaultBodyLimit::max(80 * 1024 * 1024))
         .with_state(app);
 
     let addr = format!("0.0.0.0:{}", env("PORT", "8080"));
@@ -429,4 +431,34 @@ async fn host_loop(app: Shared, socket: WebSocket) {
             }
         }
     }
+}
+
+// ===== 効果音・BGM =====
+// 音源はリポジトリに入れず、ボリューム(DATA_DIR/audio)に置く。読み書きとも司会用の鍵が必要。
+const AUDIO_FILES: &[&str] = &[
+    "join.wav", "letsbingo.wav", "reelstart.wav", "reelloop.wav", "reelstop.wav", "confirm.wav",
+    "bgm_wait.flac", "game1.mp3", "game2.mp3", "game3.mp3", "game4.mp3",
+];
+fn audio_path(app: &App, name: &str) -> Option<PathBuf> {
+    if !AUDIO_FILES.contains(&name) { return None; }
+    app.data_file.as_ref().and_then(|f| f.parent()).map(|d| d.join("audio").join(name))
+}
+async fn audio_get(State(app): State<Shared>, Path(name): Path<String>, Query(q): Query<HostQ>) -> Response {
+    if q.key != app.host_key { return StatusCode::FORBIDDEN.into_response(); }
+    let Some(path) = audio_path(&app, &name) else { return StatusCode::NOT_FOUND.into_response() };
+    match tokio::fs::read(&path).await {
+        Ok(b) => {
+            let ct = if name.ends_with(".wav") { "audio/wav" } else if name.ends_with(".flac") { "audio/flac" } else { "audio/mpeg" };
+            ([(header::CONTENT_TYPE, ct), (header::CACHE_CONTROL, "private, max-age=3600")], b).into_response()
+        }
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+async fn audio_put(State(app): State<Shared>, Path(name): Path<String>, Query(q): Query<HostQ>, body: axum::body::Bytes) -> StatusCode {
+    if q.key != app.host_key { return StatusCode::FORBIDDEN; }
+    let Some(path) = audio_path(&app, &name) else { return StatusCode::NOT_FOUND };
+    if let Some(d) = path.parent() { if tokio::fs::create_dir_all(d).await.is_err() { return StatusCode::INTERNAL_SERVER_ERROR; } }
+    let tmp = path.with_extension("tmp");
+    if tokio::fs::write(&tmp, &body).await.is_err() || tokio::fs::rename(&tmp, &path).await.is_err() { return StatusCode::INTERNAL_SERVER_ERROR; }
+    StatusCode::OK
 }

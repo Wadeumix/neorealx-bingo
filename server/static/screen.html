@@ -191,6 +191,31 @@ async function stopSpin(n){const t=Math.floor(n/10),o=n%10;
   await new Promise(r=>setTimeout(r,600));
   const box=GJ.querySelector('.reelbox');if(!RMQ)box.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(1.4)'}],{duration:220,fill:'forwards'});
   showJersey(n,{from:'scale'});setTimeout(impact,230);setTimeout(()=>box.remove(),240)}</script><script>
+/* ===== 音: 開始演出(Let's Bingo + 待機BGMのフェード + ゲームBGM) ===== */
+const AKEY=new URLSearchParams(location.search).get('key')||'';
+const AC=new (window.AudioContext||window.webkitAudioContext)();
+const db=v=>Math.pow(10,v/20);
+const SND={};function load(name){return fetch('/audio/'+name+'?key='+encodeURIComponent(AKEY)).then(r=>{if(!r.ok)throw r.status;return r.arrayBuffer()}).then(a=>AC.decodeAudioData(a)).then(d=>SND[name]=d).catch(e=>console.log('audio load fail',name,e))}
+function one(name,gain,at){const b=SND[name];if(!b||AC.state!=='running')return null;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=db(gain);s.connect(g);g.connect(AC.destination);s.start(at||0);return {s,g}}
+// 待機BGM: 80秒ループ、-17.6dB
+const bgmGain=AC.createGain();bgmGain.gain.value=db(-17.6);bgmGain.connect(AC.destination);let bgmSrc=null,bgmFaded=false;
+function tryBgm(){if(!SND['bgm_wait.flac']||bgmSrc||bgmFaded||started||AC.state!=='running')return;bgmSrc=AC.createBufferSource();bgmSrc.buffer=SND['bgm_wait.flac'];bgmSrc.loop=true;bgmSrc.connect(bgmGain);bgmSrc.start()}
+function fadeBgm(){bgmFaded=true;if(!bgmSrc)return;const g=bgmGain.gain,t=AC.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+2);bgmSrc.stop(t+2.1);bgmSrc=null}
+// ゲームBGM: 4曲をランダム順(同じ曲は続けない)、演奏の終わりで次の曲を重ねる、約-24 LUFS
+const GT=[{f:'game1.mp3',end:93.75,gain:-17.4},{f:'game2.mp3',end:133.75,gain:-15.3},{f:'game3.mp3',end:127.0,gain:-11.9},{f:'game4.mp3',end:139.0,gain:-12.1}];
+const gBus=AC.createGain();gBus.connect(AC.destination);let order=[],lastT=-1,gameOn=false;
+function pickT(){if(!order.length){order=GT.map((_,i)=>i).sort(()=>Math.random()-.5);if(order.length>1&&order[0]===lastT)order.push(order.shift())}lastT=order.shift();return GT[lastT]}
+function playTrack(at,fadeIn){let t=pickT(),n=0;while(!SND[t.f]&&n++<GT.length)t=pickT();if(!SND[t.f]){setTimeout(()=>playTrack(AC.currentTime+.1,true),1000);return}
+  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=SND[t.f];const v=db(t.gain);if(fadeIn){g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(v,at+1)}else g.gain.value=v;s.connect(g);g.connect(gBus);s.start(at);
+  const nx=at+t.end;setTimeout(()=>playTrack(nx,false),Math.max(0,(nx-AC.currentTime-1)*1000))}
+function startGameBgm(delay){if(gameOn||AC.state!=='running')return;gameOn=true;playTrack(AC.currentTime+delay,true)}
+const _sgA=window.startGame;window.startGame=async function(){if(!started){one('letsbingo.wav',-3.9);fadeBgm();startGameBgm(7.9)}return _sgA.apply(this,arguments)};
+// 音を出せるようにする(ブラウザの自動再生が許可されていれば最初から鳴る)
+function unlock(){AC.resume().then(()=>{tryBgm();if(started&&!gameOn)startGameBgm(.1)})}
+['keydown','pointerdown','click'].forEach(ev=>addEventListener(ev,unlock,true));AC.onstatechange=()=>{tryBgm();if(started&&!gameOn&&AC.state==='running')startGameBgm(.1)};
+['join.wav','letsbingo.wav','reelstart.wav','reelloop.wav','reelstop.wav','confirm.wav'].forEach(load);
+load('bgm_wait.flac').then(tryBgm);setInterval(()=>{if(AC.state!=='running')return;tryBgm();if(started&&!gameOn)startGameBgm(.1)},500);GT.forEach(t=>load(t.f));AC.resume().catch(()=>{});
+</script><script>
 /* ===== 本番用: サーバーとつなぐ ===== */
 window.AUTO=false;
 function fitStage(){document.documentElement.style.setProperty('--k',Math.min(innerWidth/960,innerHeight/540))}addEventListener('resize',fitStage);fitStage();
@@ -255,4 +280,17 @@ addEventListener('keydown',e=>{
   else if(k==='f'){if(window.ipc)window.ipc.postMessage('toggle_fullscreen');else document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}
   else if(k==='m'&&window.ipc)window.ipc.postMessage('next_monitor');
 },true);
+</script><script>
+/* ===== 音: 参戦・リール ===== */
+const _showA=show;show=function(){one('join.wav',-0.8);duckWait();return _showA.apply(this,arguments)};
+function duckWait(){if(started||!bgmSrc)return;const g=bgmGain.gain,t=AC.currentTime,b=db(-17.6);g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(b*db(-4),t+.15);g.setValueAtTime(b*db(-4),t+2.4);g.linearRampToValueAtTime(b,t+3.2)}
+let loopN=null;
+const _ssA=startSpin;startSpin=function(){one('reelstart.wav',-0.3);if(SND['reelloop.wav']&&AC.state==='running'){const g=AC.createGain(),s=AC.createBufferSource();g.gain.value=db(-4);s.buffer=SND['reelloop.wav'];s.loop=true;s.connect(g);g.connect(AC.destination);s.start();loopN={s,g}}return _ssA.apply(this,arguments)};
+let inStop=false;
+const _stA=stopSpin;stopSpin=async function(){one('reelstop.wav',0);if(loopN){const t=AC.currentTime,g=loopN.g.gain;g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+.1);loopN.s.stop(t+.12);loopN=null}
+  inStop=true;try{return await _stA.apply(this,arguments)}finally{inStop=false}};
+// 確定: ユニフォームが出てから0.23秒後の揺れに、音のアタック(0.126秒)を合わせる
+const _sjA=showJersey;showJersey=function(){if(inStop)one('confirm.wav',-1.5,AC.currentTime+.104);return _sjA.apply(this,arguments)};
+// リール回転中はゲームBGMを-8dB
+let ducked=false;setInterval(()=>{const want=dstate==='spinning'||dstate==='stopping';if(want===ducked)return;ducked=want;const g=gBus.gain,t=AC.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(want?db(-8):1,t+(want?.2:.8))},50);
 </script>
