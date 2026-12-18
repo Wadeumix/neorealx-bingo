@@ -195,6 +195,8 @@ async function stopSpin(n){const t=Math.floor(n/10),o=n%10;
 window.AUTO=false;
 function fitStage(){document.documentElement.style.setProperty('--k',Math.min(innerWidth/960,innerHeight/540))}addEventListener('resize',fitStage);fitStage();
 const KEY=new URLSearchParams(location.search).get('key');
+// view=1: OBSなどの表示専用(操作は受け付けず、司会の画面と同じ状態を映す)
+const VIEW=new URLSearchParams(location.search).get('view')==='1';
 let S=null,seenNo=0,first=true,ws=null,pendingKey=null;
 // 参戦: サーバーの参加番号どおりに出す(柄も参加順)
 nextJoin=function(){if(busy||!q.length)return;const it=q.shift();if(typeof it!=='object'){nextJoin();return}busy=true;joinN=it.no;
@@ -206,7 +208,7 @@ showJersey=function(n,{from='scale'}={}){const u=FORCEU||1;curU=u;
   if(!RMQ){o.firstChild.animate([{transform:'scale(2.2) rotate(-8deg)',opacity:0,filter:'blur(6px)'},{transform:'scale(.92) rotate(2deg)',opacity:1,filter:'blur(0)',offset:.6},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.3,0,.2,1)'})}
   return o};
 function boardFrom(list){drawn.length=0;list.forEach(n=>drawn.push(n));const cells=[...gb.querySelectorAll('i')];cells.forEach((c,k)=>{c.classList.remove('hit','last');const n=k+1;if(list.includes(n))c.classList.add(n===list[list.length-1]?'last':'hit')})}
-function send(cmd){if(ws&&ws.readyState===1)ws.send(JSON.stringify({cmd}))}
+function send(cmd){if(VIEW)return;if(ws&&ws.readyState===1)ws.send(JSON.stringify({cmd}))}
 // スタート: サーバーに伝え、T2演出
 const _start=window.startGame;
 window.startGame=async()=>{if(started)return;send('start');await _start()};
@@ -242,6 +244,7 @@ connect();
 // キー操作(元のクリック操作は使わない)
 document.addEventListener('click',e=>e.stopImmediatePropagation(),true);
 addEventListener('keydown',e=>{
+  if(VIEW){e.stopImmediatePropagation();e.preventDefault();return}
   if(e.code==='Space'){e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(!started)window.startGame();else window.toggleDraw();return}
   const k=e.key.toLowerCase();if(e.repeat)return;
   const twice=(id,cmd)=>{if(pendingKey===id){pendingKey=null;send(cmd)}else{pendingKey=id;setTimeout(()=>{if(pendingKey===id)pendingKey=null},2500)}};
